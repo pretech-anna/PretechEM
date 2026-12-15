@@ -9,7 +9,7 @@ import {
 } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { themeMode, setThemeMode, type ThemeMode } from '@/utils/theme'
-import { SUPPORTED_LOCALES, i18n } from '@/locales'
+import { SUPPORTED_LOCALES, i18n, isLocaleCode } from '@/locales'
 import { isAdmin } from '@/utils/permission'
 
 const route = useRoute()
@@ -25,7 +25,7 @@ const currentLocaleLabel = computed(() =>
 
 function toggleSidebar() { collapsed.value = !collapsed.value }
 
-function onLocaleChange(code: string) { i18n.global.locale.value = code }
+function onLocaleChange(code: string) { if (isLocaleCode(code)) i18n.global.locale.value = code }
 function onThemeChange(v: ThemeMode) { setThemeMode(v) }
 function onUserCommand(cmd: string) { if (cmd === 'logout') logout() }
 

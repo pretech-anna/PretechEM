@@ -80,7 +80,13 @@ export function setupI18n(app: any) {
   app.use(i18n)
 }
 
-export const SUPPORTED_LOCALES = [
+export type LocaleCode = 'zh-CN' | 'en'
+
+export const SUPPORTED_LOCALES: { code: LocaleCode; label: string }[] = [
   { code: 'zh-CN', label: '简体中文' },
   { code: 'en', label: 'English' },
 ]
+
+export function isLocaleCode(code: string): code is LocaleCode {
+  return SUPPORTED_LOCALES.some((l) => l.code === code)
+}

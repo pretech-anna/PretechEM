@@ -66,10 +66,6 @@ function openDialog() {
             <el-input-number v-model="form.ttlHours" :min="1" :max="8760" placeholder="默认 720" />
           </el-form-item>
         </el-form>
-        <template #footer>
-          <el-button @click="dialogVisible = false">{{ t('common.cancel') }}</el-button>
-          <el-button type="primary" :loading="loading" @click="create">{{ t('common.confirm') }}</el-button>
-        </template>
       </template>
 
       <template v-else>
@@ -83,9 +79,14 @@ function openDialog() {
           <el-descriptions-item :label="t('enrollment.maxActivations')">{{ result.maxActivations }}</el-descriptions-item>
           <el-descriptions-item :label="t('enrollment.expiresAt')">{{ formatTime(result.expiresAt) }}</el-descriptions-item>
         </el-descriptions>
-        <template #footer>
-          <el-button type="primary" @click="dialogVisible = false">{{ t('common.close') }}</el-button>
+      </template>
+
+      <template #footer>
+        <template v-if="!result">
+          <el-button @click="dialogVisible = false">{{ t('common.cancel') }}</el-button>
+          <el-button type="primary" :loading="loading" @click="create">{{ t('common.confirm') }}</el-button>
         </template>
+        <el-button v-else type="primary" @click="dialogVisible = false">{{ t('common.close') }}</el-button>
       </template>
     </el-dialog>
   </el-card>

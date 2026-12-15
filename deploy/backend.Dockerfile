@@ -25,7 +25,7 @@ RUN mvn -B clean package -DskipTests
 
 FROM eclipse-temurin:17-jre-jammy
 LABEL maintainer="PretechEM"
-LABEL description="PretechEM 多租户 EMM 服务端"
+LABEL description="PretechEM 服务端"
 
 ENV TZ=Asia/Shanghai
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone

@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { User, Lock, ArrowDown, Sunny, Moon } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
-import { SUPPORTED_LOCALES, i18n } from '@/locales'
+import { SUPPORTED_LOCALES, i18n, isLocaleCode } from '@/locales'
 import { themeMode, setThemeMode } from '@/utils/theme'
 
 const router = useRouter()
@@ -18,7 +18,7 @@ const currentLocale = computed(() => i18n.global.locale.value)
 const currentLocaleLabel = computed(() =>
   SUPPORTED_LOCALES.find((l) => l.code === currentLocale.value)?.label || currentLocale.value)
 
-function onLocaleChange(code: string) { i18n.global.locale.value = code }
+function onLocaleChange(code: string) { if (isLocaleCode(code)) i18n.global.locale.value = code }
 
 async function onSubmit() {
   if (!form.value.username || !form.value.password) {
