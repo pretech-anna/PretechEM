@@ -2,11 +2,12 @@
 # PretechEM — Git 忽略规则
 # 原则：源码、构建脚本、配置模板入库；构建产物、本地私密配置、
 #       密钥证书、运行痕迹不入库。所有敏感值通过环境变量注入
-#       （见 src/main/resources/application.yml 中的 ${...} 占位符）。
+#       （见 backend/src/main/resources/application.yml 中的 ${...} 占位符）。
 # =============================================================
 
 # ---------- Maven / 编译产物 ----------
 /target/
+/backend/target/
 **/target/
 *.class
 *.war
@@ -23,6 +24,14 @@ node_modules/
 dist/
 .vite/
 *.tsbuildinfo
+
+# ---------- 部署目录（deploy/；.env* 由下方规则统一忽略） ----------
+/deploy/.env
+/deploy/mysql/data/
+/deploy/redis/data/
+/deploy/nginx/logs/
+/deploy/certs/
+/deploy/ssl/
 
 # ---------- 本地配置与敏感文件（禁止入库） ----------
 .env

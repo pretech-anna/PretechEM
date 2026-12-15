@@ -88,6 +88,8 @@
     </dependencies>
 
     <build>
+        <!-- 固定产物名，Dockerfile 里 COPY /build/target/pretechem-backend.jar 用 -->
+        <finalName>pretechem-backend</finalName>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

@@ -1,0 +1,96 @@
+# PretechEM Docker Compose 部署
+# 架构参考 T:\PretechDM，但适配本项目：context-path /api/emm/v1，后端容器 8081。
+#
+# 日志轮转：Docker 默认 json-file 无上限，容器 stdout 会涨到撑爆磁盘。
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "${LOG_MAX_SIZE:-20m}"
+    max-file: "${LOG_MAX_FILE:-7}"
+
+services:
+  mysql:
+    image: ${IMAGE_REGISTRY_PREFIX:-}mysql:8.0
+    container_name: pretechem-mysql
+    logging: *default-logging
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD 必须在 deploy/.env 中设置}
+      MYSQL_DATABASE: ${MYSQL_DB:-pretechem}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=mysql_native_password
+    ports:
+      # 只绑回环：MySQL 不该出现在公网；远程用 SSH 隧道。
+      - "${MYSQL_BIND:-127.0.0.1}:${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - pretechem-net
+
+  redis:
+    image: ${IMAGE_REGISTRY_PREFIX:-}redis:7-alpine
+    container_name: pretechem-redis
+    logging: *default-logging
+    restart: unless-stopped
+    command: redis-server --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD 必须在 deploy/.env 中设置} --appendonly yes
+    ports:
+      - "${REDIS_BIND:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - pretechem-net
+
+  backend:
+    build:
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+    container_name: pretechem-backend
+    logging: *default-logging
+    restart: unless-stopped
+    depends_on:
+      - mysql
+      - redis
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DB: ${MYSQL_DB:-pretechem}
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD 必须在 deploy/.env 中设置}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD 必须在 deploy/.env 中设置}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 必须在 deploy/.env 中设置}
+      DEVICE_TOKEN_SECRET: ${DEVICE_TOKEN_SECRET:?DEVICE_TOKEN_SECRET 必须在 deploy/.env 中设置}
+      DEVICE_TOKEN_EXPIRE_DAYS: ${DEVICE_TOKEN_EXPIRE_DAYS:-90}
+      JAVA_OPTS: ${JAVA_OPTS:--Xms512m -Xmx1g -XX:MaxMetaspaceSize:256m}
+    ports:
+      - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-8081}:8081"
+    networks:
+      - pretechem-net
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: deploy/frontend.Dockerfile
+    container_name: pretechem-frontend
+    logging: *default-logging
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_BIND:-0.0.0.0}:${FRONTEND_PORT:-8090}:80"
+    networks:
+      - pretechem-net
+
+volumes:
+  mysql_data:
+  redis_data:
+
+networks:
+  pretechem-net:
+    driver: bridge

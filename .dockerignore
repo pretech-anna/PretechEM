@@ -1,0 +1,13 @@
+.git
+.gitignore
+.gitattributes
+.workbuddy
+.codebuddy
+docs
+**/target
+**/node_modules
+**/dist
+**/*.log
+**/.env
+**/.env.*
+!**/.env.example
