@@ -1,0 +1,92 @@
+# =============================================================
+# PretechEM — Git 忽略规则
+# 原则：源码、构建脚本、配置模板入库；构建产物、本地私密配置、
+#       密钥证书、运行痕迹不入库。所有敏感值通过环境变量注入
+#       （见 src/main/resources/application.yml 中的 ${...} 占位符）。
+# =============================================================
+
+# ---------- Maven / 编译产物 ----------
+/target/
+**/target/
+*.class
+*.war
+*.ear
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+/.mvn/timing.properties
+/build/
+/out/
+/tmp/
+
+# ---------- 本地配置与敏感文件（禁止入库） ----------
+.env
+.env.*
+!.env.example
+*.local.yml
+*.local.yaml
+*.local.properties
+application-local.*
+application-*-local.*
+application-secret.*
+docker-compose.local.yml
+docker-compose.override.yml
+
+# 私钥 / 证书 / 密钥库 / 凭据
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+*.cer
+*.der
+*.gpg
+*.age
+*.kdbx
+id_rsa*
+id_ed25519*
+
+# ---------- 日志与 JVM 诊断产物 ----------
+logs/
+*.log
+*.log.*
+hs_err_pid*
+replay_pid*
+*.hprof
+*.heapdump
+*.jfr
+
+# ---------- 编辑器 / IDE ----------
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+.factorypath
+*.swp
+*.swo
+*~
+
+# ---------- 操作系统 ----------
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+desktop.ini
+
+# ---------- 备份 / 临时 / 补丁残留 ----------
+*.bak
+*.tmp
+*.temp
+*.orig
+*.rej
+*.cache
+.cache/
+
+# ---------- 本地会话与工作记忆（非交付物） ----------
+/.workbuddy/
+/.codebuddy/memory/

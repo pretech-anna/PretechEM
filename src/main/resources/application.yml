@@ -1,0 +1,72 @@
+server:
+  port: ${SERVER_PORT:8081}
+  servlet:
+    context-path: /api/emm/v1
+
+spring:
+  application:
+    name: pretechem-backend
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DB:pretechem}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 1
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DB:0}
+
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.pretech.pretechem.entity
+  global-config:
+    db-config:
+      table-prefix: t_
+      id-type: auto
+      logic-delete-field: deleted
+      logic-not-delete-value: 0
+      logic-delete-value: 1
+    banner: false
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: false
+    # log-impl 仅 dev profile 开启，生产禁止（防 token/SQL 参数泄露）
+
+emm:
+  jwt:
+    secret: ${JWT_SECRET}
+    access-expire-minutes: 120
+    refresh-expire-days: 7
+  device-token:
+    secret: ${DEVICE_TOKEN_SECRET}
+    expire-days: ${DEVICE_TOKEN_EXPIRE_DAYS:90}
+  enrollment:
+    # 批次凭证最大激活数余量系数：ceil(batchSize × 1.05)
+    over-provision-ratio: 1.05
+    # batchToken 默认有效期（小时）
+    token-ttl-hours: ${ENROLLMENT_TOKEN_TTL_HOURS:720}
+  heartbeat:
+    interval-seconds: ${HEARTBEAT_INTERVAL_SECONDS:300}
+  register:
+    # SN 未命中白名单时的退避（秒），客户端按此提示
+    retry-backoff-seconds: [30, 60, 300]
+
+logging:
+  level:
+    root: INFO
+    com.pretech.pretechem: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
