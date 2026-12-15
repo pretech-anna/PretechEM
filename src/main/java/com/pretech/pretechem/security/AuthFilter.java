@@ -3,6 +3,7 @@ package com.pretech.pretechem.security;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pretech.pretechem.common.Result;
 import com.pretech.pretechem.common.ResultCode;
+import com.pretech.pretechem.common.RolePermissions;
 import com.pretech.pretechem.common.TenantContext;
 import com.pretech.pretechem.common.TraceContext;
 import io.jsonwebtoken.Claims;
@@ -12,10 +13,15 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /** 解析 Bearer JWT / 设备 token，写入 TenantContext。匿名路径直接放行。 */
 @Component
@@ -56,6 +62,22 @@ public class AuthFilter extends OncePerRequestFilter {
                     }
                     info.ip = req.getRemoteAddr();
                     TenantContext.set(info);
+
+                    // 管理端请求写入 Spring Security 上下文，@PreAuthorize 才能生效。
+                    // 设备端不需要细粒度权限，给一个 DEVICE authority 即可。
+                    List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+                    String principal;
+                    if (info.device) {
+                        principal = "device:" + info.deviceId;
+                        authorities.add(new SimpleGrantedAuthority("ROLE_DEVICE"));
+                    } else {
+                        principal = info.username;
+                        authorities.add(new SimpleGrantedAuthority("ROLE_" + info.role));
+                        RolePermissions.of(info.role)
+                                .forEach(p -> authorities.add(new SimpleGrantedAuthority(p)));
+                    }
+                    SecurityContextHolder.getContext().setAuthentication(
+                            new UsernamePasswordAuthenticationToken(principal, null, authorities));
                 } catch (JwtException | IllegalArgumentException e) {
                     // token 无效：401 + 可读 body（PretechDM 踩坑：403 空 body 前端不跳登录）
                     resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
@@ -69,6 +91,7 @@ public class AuthFilter extends OncePerRequestFilter {
         } finally {
             TenantContext.clear();
             TraceContext.clear();
+            SecurityContextHolder.clearContext();
         }
     }
 }

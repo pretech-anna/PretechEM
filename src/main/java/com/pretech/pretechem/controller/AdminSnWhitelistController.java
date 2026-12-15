@@ -3,6 +3,7 @@ package com.pretech.pretechem.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.pretech.pretechem.common.PageResult;
+import com.pretech.pretechem.common.PermissionCodes;
 import com.pretech.pretechem.common.Result;
 import com.pretech.pretechem.common.TenantContext;
 import com.pretech.pretechem.dto.SnImportRequest;
@@ -28,13 +29,13 @@ public class AdminSnWhitelistController {
     }
 
     @PostMapping("/import")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN')")
+    @PreAuthorize("hasAuthority('" + PermissionCodes.SN_IMPORT + "')")
     public Result<SnImportResult> importSns(@Valid @RequestBody SnImportRequest req) {
         return Result.success(service.importSns(req, resolveTenantId(req.getTenantId())));
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN','CUSTOMER')")
+    @PreAuthorize("hasAuthority('" + PermissionCodes.SN_VIEW + "')")
     public Result<PageResult<SnWhitelist>> list(@RequestParam(defaultValue = "1") int page,
                                                 @RequestParam(defaultValue = "20") int size,
                                                 @RequestParam(required = false) Long tenantId,
@@ -49,7 +50,7 @@ public class AdminSnWhitelistController {
     }
 
     @PostMapping("/{sn}/reset")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN')")
+    @PreAuthorize("hasAuthority('" + PermissionCodes.SN_RESET + "')")
     public Result<Void> reset(@PathVariable("sn") String sn,
                               @RequestParam(required = false) Long tenantId) {
         Long tid = resolveTenantId(tenantId);

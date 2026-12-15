@@ -1,5 +1,6 @@
 package com.pretech.pretechem.controller;
 
+import com.pretech.pretechem.common.PermissionCodes;
 import com.pretech.pretechem.common.Result;
 import com.pretech.pretechem.common.TenantContext;
 import com.pretech.pretechem.dto.BatchTokenVO;
@@ -20,7 +21,7 @@ public class AdminEnrollmentController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN')")
+    @PreAuthorize("hasAuthority('" + PermissionCodes.ENROLLMENT_CREATE + "')")
     public Result<BatchTokenVO> create(@Valid @RequestBody CreateBatchRequest req) {
         Long tenantId = TenantContext.isAdmin() && req.getTenantId() != null
                 ? req.getTenantId() : TenantContext.tenantId();
