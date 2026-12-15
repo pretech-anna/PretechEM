@@ -1,0 +1,657 @@
+/* ============================================================
+ * PretechEM 全局主题 · 设计令牌 + Element Plus 覆盖
+ * 依据：参考 PretechDM 主题令牌
+ *   —— 浅色柔和侧栏 + 12 类图标身份色 + 光带激活 + 悬停位移
+ *
+ * ⚠️ 加载顺序：必须在 element-plus/dist/index.css 之后（见 main.ts），
+ *    否则 :root 变量会被 Element Plus 的默认值盖回去。
+ *
+ * ⚠️ vite.config.ts 里两个 ElementPlusResolver 必须保持 importStyle: false，
+ *    否则按需注入的组件 CSS 会打进**异步 chunk**、运行时后加载，
+ *    把这里的覆盖盖掉（症状：改了主题但按钮还是 EP 默认蓝）。
+ *
+ * 全站配色只从本文件取。组件里一律写 var(--xxx)，不要再写颜色字面量；
+ * 例外是 ECharts 的 series 颜色（JS 值，见 Dashboard.vue 注释）。
+ * ============================================================ */
+
+:root {
+  /* ---------- 品牌色 ---------- */
+  --brand: #5D87FF;
+  --brand-600: #3F6BF0;
+  --brand-700: #2F55D4;
+  --brand-dark: #3F6BF0;   /* 别名，兼容既有组件 */
+  --brand-soft: #EFF3FF;
+  /* 辅助紫：**只用于背景氛围/渐变的另一端**，不当强调色用（登录页配色方案的口径） */
+  --brand-2: #7C6CF6;
+  /* 聚焦光晕：输入框聚焦时主色描边外那圈柔光 */
+  --brand-ring: rgba(93, 135, 255, .18);
+  /* 填充品牌色之上的前景色（分页选中项、侧栏激活图标、登录按钮…）：
+   * 浅色下品牌色深 → 白字；深色下品牌色被提亮，白字会糊 → 反过来用深字（见 html.dark）。 */
+  --on-brand: #FFFFFF;
+  /* 实色按钮上的涟漪色（见 utils/ripple.ts） */
+  --on-brand-ripple: rgba(255, 255, 255, .5);
+  /* 滚动条滑块 */
+  --scroll-thumb: #D3DAE6;
+  --scroll-thumb-hover: #B9C3D4;
+
+  /* ---------- 内容面 ---------- */
+  --app-bg: #F5F7FC;
+  /* 品牌氛围底：**登录页与登录后的内容区共用同一套**（用户要求把登录页的渐变用到登录后界面）。
+   * 抽成令牌而不是两处各写一遍，是为了以后调色只改这一处、两边不会走偏 ——
+   * 这个色值今天已经连续加深过两轮，分散写就必然会漏改其中一处。 */
+  --app-ambient:
+    radial-gradient(900px 560px at 18% 0%, rgba(93, 135, 255, .34), transparent 66%),
+    /* 右下辅助色：先降到 .24 仍嫌"跳"，遂分两步收 ——
+     *   ① 色相往品牌蓝靠：#7C6CF6 → rgb(110,120,250)，紫味减淡成偏冷的蓝紫；
+     *   ② 透明度再降一档：.24 → .18。
+     * 关键原因：它"跳"不只是因为浓，而是**色相离品牌蓝太远**（约 249° vs 225°），
+     * 在浅底上自成第二个焦点。只降透明度会保留这份色相对比，靠色相才真正安静下来。
+     * 底色渐变末档 #EAE3FB 里那点紫很淡、不成焦点，故保留（仍与左上形成冷暖呼应）。 */
+    radial-gradient(760px 520px at 92% 100%, rgba(110, 120, 250, .18), transparent 64%),
+    linear-gradient(160deg, #EDF3FF 0%, #DFE7F7 55%, #EAE3FB 100%);
+  --surface: #FFFFFF;
+  --surface-2: #F8FAFE;
+  --border: #E9ECF4;
+  --border-strong: #D8DEEB;
+
+  /* ---------- 文本四级 ---------- */
+  --ink-900: #161B29;
+  --ink-700: #2B3346;
+  --ink-500: #5B657C;
+  --ink-400: #8A93A8;
+  /* 别名：既有组件里用的是这三档 */
+  --ink: #161B29;    /* = ink-900 标题 / 关键单元格 */
+  --ink-2: #2B3346;  /* = ink-700 正文 */
+  --ink-3: #8A93A8;  /* = ink-400 辅助信息 */
+
+  /* ---------- 分隔线 / 底色 ---------- */
+  --line: #E9ECF4;      /* = border，描边 */
+  --line-2: #F1F3F9;    /* 内部细分隔线 */
+  --bg: #F5F7FC;        /* 页面底色 */
+  --card: #FFFFFF;
+  --hover: #F4F7FE;     /* 行/卡片悬停底色 */
+  --th-bg: #F8FAFE;     /* 表头底色 */
+  --th-ink: #5B657C;    /* 表头文字 */
+
+  /* ---------- 侧栏：浅色柔和渐变（不再深色） ---------- */
+  --side-grad: linear-gradient(180deg, #FDFDFF 0%, #F7F9FE 48%, #F1F4FC 100%);
+  /* 左上角一点品牌环境光晕 —— 浅色不无聊的关键，比阴影更干净 */
+  --side-ambient: radial-gradient(420px 220px at 20% -6%, rgba(93, 135, 255, .10), transparent 68%);
+  --side-line: #E9ECF4;
+  --side-text: #5B657C;
+  --side-text-active: #1E2740;
+  --side-hover: rgba(93, 135, 255, .09);
+  --side-active: rgba(93, 135, 255, .13);
+
+  /* ---------- 12 类图标身份色（浅底校色版）----------
+   * 浅底上的图标色比深底版降一档明度、提一档饱和度 —— 深底用的亮色直接搬过来会发飘。
+   * --c-* 为实色（激活态图标块底 / 光带），--cb-* 为其 14% 浅底（未激活图标块）。
+   * 浅底没有用 color-mix 现算：旧浏览器不支持时整块会失去底色，预置成令牌更稳。 */
+  --c-blue: #4C86F9;    --cb-blue: #E6EEFE;     /* 控制台 */
+  --c-indigo: #6C5CE7;  --cb-indigo: #EAE8FC;   /* 设备管理 */
+  --c-cyan: #0EA5C6;    --cb-cyan: #DDF2F7;     /* 设备白名单 */
+  --c-amber: #E3920F;   --cb-amber: #FBF0DD;    /* 远程指令 */
+  --c-violet: #9B5CF0;  --cb-violet: #F1E8FD;   /* 分组管理 */
+  --c-rose: #E85A93;    --cb-rose: #FCE8F0;     /* 策略模板 */
+  --c-orange: #F0703C;  --cb-orange: #FDEBE4;   /* 推送历史 */
+  --c-green: #1FAF78;   --cb-green: #E0F4EC;    /* 用户管理 */
+  --c-teal: #0FA394;    --cb-teal: #DDF2F0;     /* 角色管理 */
+  --c-sky: #0E9FE0;     --cb-sky: #DDF2FB;      /* 操作日志 */
+  --c-slate: #7C8AA5;   --cb-slate: #EDEFF2;    /* 登录日志 */
+
+  /* ---------- 语义色 ---------- */
+  --ok: #1FAF78;
+  --warn: #E3920F;
+  --danger: #E2584F;
+  /* 标签用「浅底 + 深字」成对取值（比 --ok/--warn/--danger 本体更深，才读得清） */
+  --s-ink: #127A55; --s-bg: #E6F7F0;
+  --w-ink: #96600A; --w-bg: #FCF3E4;
+  --d-ink: #B23A32; --d-bg: #FCEDEC;
+  --n-ink: #5B657C; --n-bg: #F1F3F9;
+  --g-ink: #3F6BF0; --g-bg: #EFF3FF;
+
+  /* ---------- 形状 / 阴影 / 曲线 ---------- */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --sh-1: 0 1px 2px rgba(22, 27, 41, .05), 0 2px 8px rgba(22, 27, 41, .04);
+  --sh-2: 0 6px 18px rgba(22, 27, 41, .08), 0 16px 36px rgba(22, 27, 41, .06);
+  --sh-glow: 0 8px 22px rgba(93, 135, 255, .32);
+  /* 三层柔和投影：给"需要从浅底上明确浮起"的卡片（登录卡），比 --sh-1 重得多。
+   * 三档透明度按反馈加深过两轮（.04/.10/.06 → .06/.14/.09 → 现在 .08/.18/.12），
+   * 浅底上原来的投影几乎看不见。 */
+  --sh-card: 0 1px 2px rgba(27, 34, 51, .08), 0 14px 34px rgba(27, 34, 51, .18),
+    0 34px 60px rgba(27, 34, 51, .12);
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  /* 别名 */
+  --sh: var(--sh-1);
+  --glow: var(--sh-glow);
+
+  /* ---------- 字体 ----------
+   * ⚠️ 只声明字族、不引外链：本系统部署在内网，index.html 里挂 fonts.googleapis.com
+   * 会让首屏多一个可达性未知的阻塞请求（拉不到时页面白等），故走系统内可用字体 + 兜底。
+   * 想 100% 还原设计稿的 Sora / JetBrains Mono，请自托管 woff2（见方案文档「字体加载建议」）。 */
+  --font-display: "Sora", "MiSans", "HarmonyOS Sans SC", "Noto Sans SC", sans-serif;
+  --font-body: "MiSans", "HarmonyOS Sans SC", "Noto Sans SC", "Sora",
+    system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    "Liberation Mono", monospace;
+  /* 别名 */
+  --font: var(--font-body);
+  --mono: var(--font-mono);
+
+  /* ---------- Element Plus 主题覆盖 ---------- */
+  --el-color-primary: #5D87FF;
+  --el-color-primary-light-3: #8EABFF;
+  --el-color-primary-light-5: #AEC3FF;
+  --el-color-primary-light-7: #CEDBFF;
+  --el-color-primary-light-8: #DEE7FF;
+  --el-color-primary-light-9: #EEF3FF;
+  --el-color-primary-dark-2: #3F6BF0;
+  --el-color-success: #1FAF78;
+  --el-color-warning: #E3920F;
+  --el-color-danger: #E2584F;
+  --el-color-error: #E2584F;
+
+  --el-text-color-primary: #161B29;
+  --el-text-color-regular: #2B3346;
+  --el-text-color-secondary: #8A93A8;
+  --el-text-color-placeholder: #A6AEBF;
+  --el-border-color: #E9ECF4;
+  --el-border-color-light: #F1F3F9;
+  --el-border-color-lighter: #F5F7FC;
+  --el-table-border-color: #F1F3F9;
+  --el-table-header-bg-color: #F8FAFE;
+  --el-table-header-text-color: #5B657C;
+  --el-table-row-hover-bg-color: #F7FAFF;
+
+  /* EP 的"面"变量对齐到我们的令牌：EP 暗色默认是中性灰（#141414 一类），
+   * 与我们的蓝调深色不是一套，卡片/输入框/弹层会显得"两种黑"。
+   * ⚠️ 这段在 html.dark 里有一份完全相同的 —— EP 的 html.dark 会盖掉 :root，两边都得写，改动同改。 */
+  --el-bg-color: var(--surface);
+  --el-bg-color-page: var(--app-bg);
+  --el-bg-color-overlay: var(--surface);
+  --el-fill-color-blank: var(--surface);
+  --el-fill-color-light: var(--surface-2);
+  --el-fill-color-lighter: var(--surface-2);
+  --el-fill-color-extra-light: var(--surface-2);
+  --el-card-bg-color: var(--surface);
+  --el-mask-color: rgba(22, 27, 41, .55);
+  --el-mask-color-extra-light: rgba(22, 27, 41, .3);
+
+  --el-border-radius-base: 10px;
+  --el-border-radius-small: 6px;
+  --el-component-size: 36px;   /* 按钮 / 输入框统一 36px 高 */
+  --el-font-size-base: 13px;
+  --el-font-family: var(--font-body);
+}
+
+/* ============================================================
+ * 深色主题令牌（<html class="dark">）
+ * 触发：utils/theme.ts 的三态切换（auto 跟随系统 / light / dark，默认 auto）；
+ *       首屏不白闪由 index.html 里的内联脚本负责。
+ * ⚠️ 必须排在 element-plus/theme-chalk/dark/css-vars.css **之后**（见 main.ts 引入顺序）：
+ *    两者都是 html.dark、特异性相同，**后加载者胜** —— 靠这一点我们的令牌才能盖住
+ *    EP 的默认暗色（它会把 --el-color-primary 写回它自己的 #409eff，不盖就不是我们的品牌蓝）。
+ * ⚠️ 深色下**阴影几乎看不见**，层次靠"表面逐级提亮"（--app-bg → --surface → --surface-2
+ *    → --border）来做，别指望 --sh-* 拉层次。
+ * ============================================================ */
+html.dark {
+  /* ---------- 品牌色：深底上提亮一档（原 #5D87FF 在深底偏暗） ---------- */
+  --brand: #7FA3FF;
+  --brand-600: #5D87FF;
+  --brand-700: #3F6BF0;
+  --brand-dark: #A6C2FF;
+  --brand-soft: rgba(127, 163, 255, .16);
+  --brand-2: #9C8CFF;
+  --brand-ring: rgba(127, 163, 255, .32);
+  /* 品牌色在深色下变亮，白字压不住 → 前景色反过来用深色 */
+  --on-brand: #0F1420;
+  --on-brand-ripple: rgba(0, 0, 0, .22);
+
+  /* ---------- 页面与表面（深色层次＝表面逐级提亮） ---------- */
+  --app-bg: #12151C;
+  --app-ambient:
+    radial-gradient(900px 560px at 18% 0%, rgba(127, 163, 255, .13), transparent 66%),
+    radial-gradient(760px 520px at 92% 100%, rgba(156, 140, 255, .11), transparent 64%),
+    linear-gradient(160deg, #141821 0%, #11151D 55%, #16131F 100%);
+  --surface: #1A1E27;
+  --surface-2: #222732;
+  --border: #2C3342;
+  --border-strong: #3C465A;
+
+  /* ---------- 文本四级（深底上"越亮越重要"） ---------- */
+  --ink-900: #EDF2FA;
+  --ink-700: #C7D0E0;
+  --ink-500: #8D97AB;
+  --ink-400: #6E7889;
+  --ink: #EDF2FA;
+  --ink-2: #C7D0E0;
+  --ink-3: #6E7889;
+
+  /* ---------- 分隔与底色别名 ---------- */
+  --line: #2C3342;
+  --line-2: #242A36;
+  --bg: #12151C;
+  --card: #1A1E27;
+  --hover: #232936;
+  --th-bg: #222732;
+  --th-ink: #A6B0C2;
+  --scroll-thumb: #394154;
+  --scroll-thumb-hover: #4A5468;
+
+  /* ---------- 侧栏：浅色柔光渐变 → 深色柔光渐变 ---------- */
+  --side-grad: linear-gradient(180deg, #191E28 0%, #151922 48%, #12161E 100%);
+  --side-ambient: radial-gradient(420px 220px at 20% -6%, rgba(127, 163, 255, .12), transparent 68%);
+  --side-line: rgba(255, 255, 255, .07);
+  --side-text: #8D97AB;
+  --side-text-active: #F2F6FF;
+  --side-hover: rgba(127, 163, 255, .10);
+  --side-active: rgba(127, 163, 255, .16);
+
+  /* ---------- 12 类图标身份色：深底提亮一档 + 半透明芯片底 ----------
+   * 浅色版是"14% 浅底 + 身份色实色块"，深色下芯片底改用半透明身份色 —— 在深底上
+   * 半透明自带发光感，且不用为每个表面色重新配一个不透明值。 */
+  --c-blue: #73A1FA;    --cb-blue: rgba(115, 161, 250, .20);
+  --c-indigo: #8C80EC;  --cb-indigo: rgba(140, 128, 236, .20);
+  --c-cyan: #43B9D3;    --cb-cyan: rgba(67, 185, 211, .20);
+  --c-amber: #E9AA44;   --cb-amber: rgba(233, 170, 68, .20);
+  --c-violet: #B180F3;  --cb-violet: rgba(177, 128, 243, .20);
+  --c-rose: #ED7EAB;    --cb-rose: rgba(237, 126, 171, .20);
+  --c-orange: #F38F67;  --cb-orange: rgba(243, 143, 103, .20);
+  --c-green: #50C196;   --cb-green: rgba(80, 193, 150, .20);
+  --c-teal: #44B7AC;    --cb-teal: rgba(68, 183, 172, .20);
+  --c-sky: #43B4E7;     --cb-sky: rgba(67, 180, 231, .20);
+  --c-slate: #99A4B9;   --cb-slate: rgba(153, 164, 185, .20);
+
+  /* ---------- 语义色与标签对（"浅底 + 深字" → "深底 + 亮字"） ---------- */
+  --ok: #3FCB94;
+  --warn: #F0A93A;
+  --danger: #F0736A;
+  --s-ink: #5FDDAF; --s-bg: rgba(63, 203, 148, .15);
+  --w-ink: #F5C069; --w-bg: rgba(240, 169, 58, .15);
+  --d-ink: #F58F87; --d-bg: rgba(240, 115, 106, .15);
+  --n-ink: #A6B0C2; --n-bg: rgba(255, 255, 255, .07);
+  --g-ink: #9BB8FF; --g-bg: rgba(127, 163, 255, .15);
+
+  /* ---------- 阴影：深色下只是辅助，别指望它分层 ---------- */
+  --sh-1: 0 1px 2px rgba(0, 0, 0, .45), 0 2px 8px rgba(0, 0, 0, .30);
+  --sh-2: 0 6px 18px rgba(0, 0, 0, .45), 0 16px 36px rgba(0, 0, 0, .35);
+  --sh-card: 0 1px 2px rgba(0, 0, 0, .45), 0 14px 34px rgba(0, 0, 0, .40),
+    0 34px 60px rgba(0, 0, 0, .30);
+  --sh-glow: 0 8px 22px rgba(127, 163, 255, .26);
+
+  /* ---------- Element Plus 变量：整族重设 ----------
+   * 两个原因缺一不可：
+   *  ① EP 的暗色文件把 --el-color-primary 写回它自己的 #409eff（不是我们的品牌蓝）；
+   *  ② 我们的 :root 覆盖特异性低于 html.dark，深色下全被 EP 暗色文件压回去。
+   * 填充类用"原饱和度"的品牌色（白字才压得住）；文字/图标类走我们的 --brand（已提亮）。
+   * light-N 在暗色里是"与黑混合"的深色（作 hover / 选中底），dark-2 反而更亮（作 hover）。 */
+  --el-color-primary: #5D87FF;
+  --el-color-primary-light-3: #415EB3;
+  --el-color-primary-light-5: #2E4380;
+  --el-color-primary-light-7: #1C284D;
+  --el-color-primary-light-8: #131B33;
+  --el-color-primary-light-9: #161C2B;
+  --el-color-primary-dark-2: #7FA3FF;
+  --el-color-success: #1FAF78;
+  --el-color-warning: #E3920F;
+  --el-color-danger: #E2584F;
+  --el-color-error: #E2584F;
+
+  --el-text-color-primary: #EDF2FA;
+  --el-text-color-regular: #C7D0E0;
+  --el-text-color-secondary: #6E7889;
+  --el-text-color-placeholder: #5E6675;
+  --el-border-color: #2C3342;
+  --el-border-color-light: #242A36;
+  --el-border-color-lighter: #20252F;
+
+  /* 表格：theme.css 的表头用的是这几个变量（还带 !important），
+   * 而 EP 的暗色文件**没有**覆盖它们（实测缺口），必须在这里显式重设 */
+  --el-table-border-color: #242A36;
+  --el-table-header-bg-color: #222732;
+  --el-table-header-text-color: #A6B0C2;
+  --el-table-row-hover-bg-color: #232936;
+
+  /* 面：与 :root 那段同值（表达式相同），EP 的 html.dark 会盖掉 :root，故两边都写 */
+  --el-bg-color: var(--surface);
+  --el-bg-color-page: var(--app-bg);
+  --el-bg-color-overlay: var(--surface);
+  --el-fill-color-blank: var(--surface);
+  --el-fill-color-light: var(--surface-2);
+  --el-fill-color-lighter: var(--surface-2);
+  --el-fill-color-extra-light: var(--surface-2);
+  --el-card-bg-color: var(--surface);
+  --el-mask-color: rgba(0, 0, 0, .6);
+  --el-mask-color-extra-light: rgba(0, 0, 0, .4);
+}
+
+* { box-sizing: border-box; }
+
+/* ---------- 基础重置 ----------
+ * 本项目此前没有任何全局样式文件，浏览器默认的 body margin: 8px 一直在生效。
+ * 登录页是 min-height: 100vh 的整屏渐变（.login-container），这 8px 会在页面四周
+ * 露出一圈页面底色、看着像"一圈边框"，并且让 100vh 超出视口、平白多出一条滚动条。
+ * 补上标准重置；html/body/#app 的高度链也给全，避免再出现类似满屏高度对不齐的问题。 */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+#app { min-height: 100%; }
+
+body {
+  background: var(--app-bg);
+  color: var(--ink-700);
+  font-family: var(--font-body);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 数字统一等宽对齐（表格 / 统计值 / 分页） */
+.el-table,
+.el-descriptions__cell,
+.el-pagination__total,
+.stat-value { font-variant-numeric: tabular-nums; }
+
+/* ==================== 卡片 ==================== */
+.el-card {
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-1) !important;
+  overflow: hidden;
+  transition: transform .3s var(--ease), box-shadow .3s var(--ease), border-color .3s var(--ease);
+}
+.el-card__header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line-2);
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--ink-900);
+}
+.el-card__body { padding: 20px; }
+
+/* ==================== 表格 ==================== */
+.el-table { font-size: 13px; }
+
+/* 表头必须比内容更"重"，滚动时才不会"消失" */
+.el-table th.el-table__cell {
+  background: var(--th-bg) !important;
+  color: var(--th-ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  padding: 0;
+  height: 40px;
+  border-bottom: 1px solid var(--border) !important;
+}
+.el-table th.el-table__cell > .cell { padding: 0 12px; }
+
+.el-table td.el-table__cell {
+  padding: 0;
+  height: 48px;
+  color: var(--ink-700);
+  border-bottom: 1px solid var(--line-2) !important;
+}
+.el-table td.el-table__cell > .cell { padding: 0 12px; line-height: 1.5; }
+
+/* 单元格文字层级：关键列 / 辅助列 / 等宽（ID、SN、时间） */
+.cell-key { font-weight: 600; color: var(--ink-900) !important; }
+.cell-dim { color: var(--ink-400) !important; font-size: 12.5px; }
+.cell-mono { font-family: var(--font-mono); font-size: 12px; color: var(--ink-500); }
+
+.el-table .el-table-fixed-column--right,
+.el-table .el-table-fixed-column--left {
+  background: var(--surface) !important;
+  box-shadow: none !important;
+}
+.el-table__body tr:hover > td.el-table-fixed-column--right,
+.el-table__body tr:hover > td.el-table-fixed-column--left { background: var(--hover) !important; }
+
+/* ==================== 标签（浅底深字，小面积） ==================== */
+.el-tag {
+  --el-tag-font-size: 11px;
+  --el-tag-border-radius: 6px;
+  border: none;
+  font-weight: 600;
+  height: 20px;
+  line-height: 20px;
+  padding: 0 7px;
+  transition: background-color .18s var(--ease), color .18s var(--ease);
+}
+.el-tag--info { background: var(--n-bg); color: var(--n-ink); }
+.el-tag--success { background: var(--s-bg); color: var(--s-ink); }
+.el-tag--warning { background: var(--w-bg); color: var(--w-ink); }
+.el-tag--danger { background: var(--d-bg); color: var(--d-ink); }
+.el-tag--primary { background: var(--g-bg); color: var(--g-ink); }
+
+/* ==================== 按钮 / 表单 ==================== */
+.el-button {
+  border-radius: 10px;
+  font-weight: 600;
+  transition: transform .18s var(--ease), box-shadow .28s var(--ease),
+    background-color .18s var(--ease), border-color .18s var(--ease), color .18s var(--ease);
+}
+/* 点击反馈：按压缩放 .97（文字链接按钮不缩放，会让文字抖）*/
+.el-button:not(.is-disabled):not(.is-link):active { transform: scale(.97); }
+.el-button--primary:not(.is-link):not(.is-plain) { box-shadow: var(--sh-1); }
+.el-button--primary:not(.is-link):not(.is-plain):hover { box-shadow: var(--sh-glow); }
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper { border-radius: 10px; }
+
+/* 聚焦态：主色描边 + 一圈柔光（登录页配色方案第 3 步「建立色彩呼应」）。
+ * 做成全局而不是只在登录页：同一个输入框在全站应该有同一种聚焦反馈，
+ * 顺带把键盘用户"焦点在哪"这件事做得更清楚。 */
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px var(--brand) inset, 0 0 0 3px var(--brand-ring);
+}
+.el-textarea__inner:focus {
+  box-shadow: 0 0 0 1px var(--brand) inset, 0 0 0 3px var(--brand-ring);
+}
+
+/* 按钮涟漪（点击处扩散的白色圆点，见 utils/ripple.ts）*/
+.el-button { position: relative; overflow: hidden; }
+.el-btn-ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(93, 135, 255, .25);
+  transform: scale(0);
+  animation: el-btn-ripple .6s var(--ease);
+  pointer-events: none;
+}
+/* 实色按钮上用前景色涟漪才看得见（深色下它是深色，见 --on-brand-ripple） */
+.el-button--primary .el-btn-ripple,
+.el-button--success .el-btn-ripple,
+.el-button--warning .el-btn-ripple,
+.el-button--danger .el-btn-ripple { background: var(--on-brand-ripple); }
+@keyframes el-btn-ripple {
+  to { transform: scale(2.6); opacity: 0; }
+}
+
+/* 筛选条与数据区之间加一条分割线 */
+.el-card__body > .el-form--inline {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line-2);
+  margin-bottom: 16px;
+}
+.el-form--inline .el-form-item { margin-right: 14px; margin-bottom: 0; }
+
+/* ==================== 操作列三级色 ====================
+ * 详情＝品牌蓝 / 编辑＝中性灰 / 删除＝更深的红。
+ * 颜色分级本身就是"危险预告"：删除不再是"又一个蓝按钮"。
+ */
+.el-button.is-link.op-edit { color: var(--ink-500); }
+.el-button.is-link.op-edit:hover { color: var(--brand); }
+.el-button.is-link.op-del { color: #C0392B; }
+.el-button.is-link.op-del:hover { color: var(--danger); }
+
+/* ==================== 分页 ==================== */
+.el-pagination.is-background { font-weight: 500; }
+.el-pagination.is-background .el-pager li,
+.el-pagination.is-background .btn-prev,
+.el-pagination.is-background .btn-next {
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink-500);
+}
+.el-pagination.is-background .el-pager li.is-active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--on-brand);
+  font-weight: 700;
+  box-shadow: 0 6px 14px -7px rgba(93, 135, 255, .9);
+}
+
+/* ==================== 侧栏（el-menu · 浅色柔和渐变） ====================
+ * el-menu 的 background-color / text-color / active-text-color 三个 prop 会写成
+ * 内联 CSS 变量（--el-menu-bg-color 等），优先级高于 :root，所以 MainLayout 里
+ * 的 prop 值必须同步成浅色，否则会被内联值压回深色。
+ */
+.sidebar .el-menu {
+  --el-menu-bg-color: transparent;
+  --el-menu-text-color: var(--side-text);
+  --el-menu-active-color: var(--side-text-active);
+  --el-menu-hover-bg-color: var(--side-hover);
+  --el-menu-item-height: 46px;
+  background: transparent;
+  border-right: none;
+  padding: 8px 6px;
+  /* 间距拉大后 12 项在小屏上会超出视口，这里让菜单区自己滚（logo 由 MainLayout 固定住）。
+   * min-height: 0 是必需的：flex 子项默认 min-height:auto，不写它就不会收缩、也就滚不起来。
+   * overflow-x 显式 hidden：只声明 overflow-y 时另一轴会被算成 auto，横向可能冒出滚动条
+   * （悬停的 translateX(3px) 与左侧光带都在 6px 内边距里，本来就不该溢出）。 */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* 导航项：默认给出兜底身份色，具体颜色由 MainLayout 上的 .ic-* 类覆盖 */
+.sidebar .el-menu-item {
+  --ic: var(--brand);
+  --chip: var(--brand-soft);
+  position: relative;
+  /* 上下间距按用户反馈拉大（原 44+3）：行高 +2px、项间距翻倍到 6px，
+   * 每项有效占高 47→52px，整列更透气。 */
+  height: 46px;
+  line-height: 46px;
+  margin-bottom: 6px;
+  padding-left: 11px !important;
+  border-radius: 10px;
+  color: var(--side-text);
+  /* 字号/字重按用户反馈上调（方案原文是 13.5px/400，偏小偏细）：
+   * 字号取 15px；字重取 600 而不是 500 —— 中文回退字体（Windows 的微软雅黑只有
+   * Regular/Bold 两档）会把 500 归到 Regular，**等于没加粗**；600 才会真正映射到 Bold。
+   * 若换成自带 Medium 的 MiSans/HarmonyOS Sans，600 也仍在合理区间。 */
+  font-size: 15px;
+  font-weight: 600;
+  transition: background .28s var(--ease), color .28s var(--ease),
+    transform .28s var(--ease), box-shadow .28s var(--ease);
+}
+/* 悬停：整行右移 3px + 浅底 */
+.sidebar .el-menu-item:hover {
+  background: var(--side-hover);
+  color: var(--ink-900);
+  transform: translateX(3px);
+  box-shadow: 0 2px 10px rgba(22, 27, 41, .06);
+}
+/* 激活：浅底渐显 + 左侧身份色光带（光带见下面的 ::before） */
+.sidebar .el-menu-item.is-active {
+  background: var(--side-active);
+  color: var(--side-text-active);
+  font-weight: 600;
+}
+.sidebar .el-menu-item::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 50%;
+  width: 3px;
+  height: 22px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ic);
+  transform: translateY(-50%) scaleY(.3);
+  opacity: 0;
+  transition: opacity .3s var(--ease), transform .3s var(--ease);
+}
+.sidebar .el-menu-item.is-active::before {
+  opacity: 1;
+  transform: translateY(-50%) scaleY(1);
+}
+
+/* 图标块：未激活＝身份色 14% 浅底 + 身份色图标；激活＝实色块 + 白图标
+ * 尺寸随文字一起上调（26→28），否则文字变大后图标块会显得偏小、行内失重 */
+.sidebar .el-menu-item .el-icon {
+  width: 28px;
+  height: 28px;
+  margin-right: 11px;
+  border-radius: 9px;
+  font-size: 15px;
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  background: var(--chip);
+  color: var(--ic);
+  transition: transform .32s var(--ease), box-shadow .32s var(--ease),
+    background .28s var(--ease), color .28s var(--ease);
+}
+.sidebar .el-menu-item:hover .el-icon {
+  transform: scale(1.12) rotate(-4deg);
+  box-shadow: 0 6px 14px rgba(22, 27, 41, .14);
+}
+.sidebar .el-menu-item.is-active .el-icon {
+  background: var(--ic);
+  color: var(--on-brand);
+  box-shadow: 0 6px 14px rgba(22, 27, 41, .16);
+}
+/* 菜单区滚动条收窄：全局是 10px，侧栏里显得笨重，也挤压本就不宽的文字空间 */
+.sidebar .el-menu::-webkit-scrollbar { width: 6px; }
+/* 折叠态：只留图标块，右侧留白要去掉，否则图标不居中 */
+.sidebar .el-menu--collapse .el-menu-item { padding: 0 !important; }
+.sidebar .el-menu--collapse .el-menu-item .el-icon { margin-right: 0; }
+
+/* 12 类身份色：给 el-menu-item 挂上对应类即可 */
+.ic-blue { --ic: var(--c-blue); --chip: var(--cb-blue); }
+.ic-indigo { --ic: var(--c-indigo); --chip: var(--cb-indigo); }
+.ic-cyan { --ic: var(--c-cyan); --chip: var(--cb-cyan); }
+.ic-amber { --ic: var(--c-amber); --chip: var(--cb-amber); }
+.ic-violet { --ic: var(--c-violet); --chip: var(--cb-violet); }
+.ic-rose { --ic: var(--c-rose); --chip: var(--cb-rose); }
+.ic-orange { --ic: var(--c-orange); --chip: var(--cb-orange); }
+.ic-green { --ic: var(--c-green); --chip: var(--cb-green); }
+.ic-teal { --ic: var(--c-teal); --chip: var(--cb-teal); }
+.ic-sky { --ic: var(--c-sky); --chip: var(--cb-sky); }
+.ic-slate { --ic: var(--c-slate); --chip: var(--cb-slate); }
+
+/* ==================== 滚动条 ==================== */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 99px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); background-clip: content-box; }
+
+/* ==================== 无障碍：尊重「减少动态效果」 ====================
+ * 方案文档明确要求：所有动效在 prefers-reduced-motion: reduce 下全部关闭。
+ * 前庭功能敏感的用户会被位移/缩放类动效影响，这不是可选项。 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .sidebar .el-menu-item:hover { transform: none; }
+  .sidebar .el-menu-item:hover .el-icon { transform: none; }
+}
