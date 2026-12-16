@@ -28,8 +28,8 @@ feat/* ──PR──> develop ──切出──> release/vX.Y.Z ──PR──
 |---|---|---|---|
 | Build / Test | `feat/*` → `develop` 的 PR、`develop` push | 后端 JUnit、前端 `vue-tsc + vite build`、两个镜像构建、接口冒烟 23 条断言 | CI 全绿 + 分支来源守卫 |
 | Staging | `release/**` push | 起完整容器栈、`tests/smoke.sh` 全量回归 | `staging` environment + CI 全绿 |
-| Approve | `release/*` → `main` 的 PR | 人工评审 | ≥1 名 reviewer；禁止直推；`production` environment 审批 |
-| Production | 合并到 `main`（或 `workflow_dispatch` 在 main 手动触发） | 打 `vX.Y.Z` tag、构建推送 `ghcr.io` 镜像、输出部署指令 | `production` environment 审批通过后执行；失败按上一 tag 回滚 |
+| Approve | `release/*` → `main` 的 PR | 人工评审 | 软约束：建议 ≥1 名 reviewer；无强制 approval / environment 审批规则 |
+| Production | 合并到 `main`（或 `workflow_dispatch` 在 main 手动触发） | 打 `vX.Y.Z` tag、构建推送 `ghcr.io` 镜像、输出部署指令 | `production` environment 已创建但无审批规则，靠 PR 人工评审；失败按上一 tag 回滚 |
 
 ## 3. 标准流程
 
@@ -76,21 +76,29 @@ git switch -c hotfix/v1.1.1
 |---|---|---|
 | `.github/workflows/ci.yml` | push 到 `develop`/`release/**`/`hotfix/**`/`main`；PR 到 `develop`/`release/**`/`main` | 4 个 job 的质量门禁 |
 | `.github/workflows/branch-guard.yml` | PR 到受保护分支 | 校验来源分支合规：`main` 只收 `release/*`/`hotfix/*`；`develop` 只收 `feat/*`/`fix/*`/`hotfix/*`/`release/*` |
-| `.github/workflows/release.yml` | push 到 `release/**` 或 `main`；`workflow_dispatch` | `release/**` 跑预发验证；`main` 经 `production` environment 审批后打 tag 并推送镜像 |
+| `.github/workflows/release.yml` | push 到 `release/**` 或 `main`；`workflow_dispatch` | `release/**` 跑预发验证；`main` 打 tag 并推送镜像（environment 无审批规则，靠人工评审） |
 
-## 5. 必须在 GitHub 仓库设置里完成（无法用文件配置）
+## 5. 当前门禁形态：private + GitHub Free 软约束
+
+仓库保持 **private** 且**不升级 Pro**，因此 GitHub 侧不启用分支保护规则、required status checks 与 environment 审批规则（对应 API 分别返回 403 / 422）。当前约束由以下组成：
+
+- 本文档的分支约定与 PR 人工评审
+- `branch-guard.yml` 校验来源分支：合规时 check 通过、违规时 check 失败；**它本身不阻断合并**，只在评审时作为依据
+- `ci.yml` 4 个 job 的 check 结果作为评审依据
+- `staging` / `production` 两个 environment 已创建，但 `protection_rules=[]`、`can_admins_bypass=true`，发布审批靠 PR 评审而非环境门禁
+
+> **软约束的前提是 GitHub Actions 能正常运行。** 账号存在 Billing & plans 限制时（job 未启动、check 不产生），所有工作流门禁都不生效，此时只能以本地验证为准：`mvn -f backend/pom.xml test`、`npm ci && npm run build`、`docker compose up -d --build`、`bash tests/smoke.sh`。
+
+若以后升级 Pro 或把仓库设为 public，可启用硬门禁：
 
 1. **Settings → Branches → Branch protection rules**
-   - `main`：Require a pull request before merging（≥1 approval，dismiss stale reviews）、Require status checks（`backend-test`、`frontend-build`、`image-build`、`api-smoke`、`branch-guard`）、Require branches to be up to date、Do not allow bypassing the above settings、禁止 force push / deletion
-   - `develop`：Require PR + Require status checks（`backend-test`、`frontend-build`、`image-build`、`api-smoke`）
-   - `release/**`：Require PR + Require status checks
-2. **Settings → Environments**
-   - `staging`：无审批或 1 名审批，仅允许 `release/**` 部署分支
-   - `production`：Required reviewers ≥1、限制部署分支为 `main` 与 `v*` tag
-3. **Settings → Actions → General**：Workflow permissions 设为 Read/Write（发布 job 需要 `contents: write` 打 tag、`packages: write` 推 ghcr）
-4. 把 `develop` 设为默认开发分支可选项，但**默认分支仍保持 `main`**（GitHub Actions 与 PR 目标依赖它）
+   - `main`：Require PR（≥1 approval，dismiss stale reviews）、Require status checks（`后端单元测试`、`前端类型检查与构建`、`镜像构建验证`、`接口自动化测试`、`分支来源守卫`，即工作流的 job `name`）、Require branches up to date、禁止 bypass / force push / deletion
+   - `develop`、`release/**`：Require PR + Require status checks
+2. **Settings → Environments**：`staging` 限 `release/**` 部署分支；`production` 加 Required reviewers ≥1、限 `main` 与 `v*` tag
+3. **Settings → Actions → General**：Workflow permissions 设为 Read/Write（打 tag 需 `contents: write`、推 ghcr 需 `packages: write`）
+4. 默认分支保持 `main`
 
-## 6. 初始化（当前远端只有 main）
+## 6. 初始化（已完成：远端已有 main / develop / feat 分支）
 
 ```bash
 cd /home/ch/Desktop/L1108/PretechEM
