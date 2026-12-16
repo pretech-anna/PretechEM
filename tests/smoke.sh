@@ -7,6 +7,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BASE="${BASE:-http://127.0.0.1:8090/api/emm/v1}"
 USER_NAME="${SMOKE_USER:-Pretech}"
 PASS="${SMOKE_PASS:-Pretech@016}"
+# 数据库密码只取 deploy/.env 的密码行（不 source 整个文件：JAVA_OPTS 含空格）
+DB_PASS=""
+if [ -f "$ROOT/deploy/.env" ]; then
+  DB_PASS="$(sed -n 's/^MYSQL_ROOT_PASSWORD=//p' "$ROOT/deploy/.env" | head -1)"
+fi
 PASS_COUNT=0
 FAIL_COUNT=0
 HTTP=""
@@ -63,7 +68,7 @@ check_code "弱口令改密 → 40001" 40001 "$BODY"
 
 echo "=== 权限矩阵（未创建 CUSTOMER 账号时跳过） ==="
 CUST=$(cd "$ROOT/deploy" && printf '%s\n' "SELECT COUNT(*) FROM t_user WHERE role_code='CUSTOMER' AND status='ACTIVE';" \
-  | docker compose exec -T mysql sh -c 'mysql -N -uroot -p"$MYSQL_ROOT_PASSWORD" pretechem' 2>/dev/null | tail -1 || echo 0)
+  | docker compose exec -T mysql mysql -N -uroot -p"$DB_PASS" pretechem 2>/dev/null | tail -1 || echo 0)
 if [ "$CUST" -gt 0 ]; then
   CTOKEN=""
   split "$(anon_post -d '{"username":"customer1","password":"Customer@016"}' "$BASE/auth/login")"
@@ -139,7 +144,7 @@ echo "=== 审计落库 ==="
 AUDIT=$(cd "$ROOT/deploy" && printf '%s\n' \
   "SELECT COUNT(*) FROM t_register_attempt WHERE result='REJECTED';" \
   "SELECT COUNT(*) FROM t_operation_log WHERE action='LOGIN';" \
-  | docker compose exec -T mysql sh -c 'mysql -N -uroot -p"$MYSQL_ROOT_PASSWORD" pretechem' 2>/dev/null || echo -e '0\n0')
+  | docker compose exec -T mysql mysql -N -uroot -p"$DB_PASS" pretechem 2>/dev/null || echo -e '0\n0')
 REJ=$(printf '%s\n' "$AUDIT" | sed -n '1p')
 LOGINS=$(printf '%s\n' "$AUDIT" | sed -n '2p')
 [ "${REJ:-0}" -gt 0 ] && pass "被拒注册审计 ($REJ 条)" || fail "无 REJECTED 审计"

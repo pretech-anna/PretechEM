@@ -118,8 +118,9 @@ jobs:
       - name: 等待 MySQL 就绪
         working-directory: deploy
         run: |
+          MYSQL_ROOT_PASSWORD="$(sed -n 's/^MYSQL_ROOT_PASSWORD=//p' ./.env | head -1)"
           for i in $(seq 1 90); do
-            if docker compose exec -T mysql sh -c 'mysqladmin ping -uroot -p"$MYSQL_ROOT_PASSWORD" --silent' >/dev/null 2>&1; then
+            if docker compose exec -T mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e 'SELECT 1' pretechem >/dev/null 2>&1; then
               echo "mysql ready after ${i} tries"; exit 0
             fi
             sleep 2
@@ -128,11 +129,12 @@ jobs:
       - name: 写入管理员账号
         working-directory: deploy
         run: |
+          MYSQL_ROOT_PASSWORD="$(sed -n 's/^MYSQL_ROOT_PASSWORD=//p' ./.env | head -1)"
           HASH=$(python3 -c "import bcrypt; print(bcrypt.hashpw(b'Pretech@016', bcrypt.gensalt()).decode())")
           printf '%s\n' \
             "INSERT INTO t_tenant (code,name,status) VALUES ('PLATFORM','平台租户','ACTIVE') ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id);" \
             "INSERT INTO t_user (tenant_id,username,password_hash,role_code,display_name,status,first_login) VALUES (1,'Pretech','$HASH','SUPER_ADMIN','系统管理员','ACTIVE',1) ON DUPLICATE KEY UPDATE password_hash=VALUES(password_hash),status='ACTIVE';" \
-            | docker compose exec -T mysql sh -c 'mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" pretechem'
+            | docker compose exec -T mysql mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" pretechem
       - name: 运行自动化冒烟测试
         run: bash tests/smoke.sh
       - name: 失败时导出容器日志
