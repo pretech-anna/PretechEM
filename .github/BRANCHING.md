@@ -74,7 +74,7 @@ git switch -c hotfix/v1.1.1
 
 | 工作流 | 触发 | 作用 |
 |---|---|---|
-| `.github/workflows/ci.yml` | push 到 `develop`/`release/**`/`hotfix/**`/`main`；PR 到 `develop`/`release/**`/`main` | 4 个 job 的质量门禁 |
+| `.github/workflows/ci.yml` | push 到 `develop`/`release/**`/`hotfix/**`/`main`；PR 到 `develop`/`release/**`/`main` | 3 个 job 的质量门禁（镜像构建与接口冒烟合并在 api-smoke 内） |
 | `.github/workflows/branch-guard.yml` | PR 到受保护分支 | 校验来源分支合规：`main` 只收 `release/*`/`hotfix/*`；`develop` 只收 `feat/*`/`fix/*`/`hotfix/*`/`release/*` |
 | `.github/workflows/release.yml` | push 到 `release/**` 或 `main`；`workflow_dispatch` | `release/**` 跑预发验证；`main` 打 tag 并推送镜像（environment 无审批规则，靠人工评审） |
 
@@ -84,7 +84,7 @@ git switch -c hotfix/v1.1.1
 
 - 本文档的分支约定与 PR 人工评审
 - `branch-guard.yml` 校验来源分支：合规时 check 通过、违规时 check 失败；**它本身不阻断合并**，只在评审时作为依据
-- `ci.yml` 4 个 job 的 check 结果作为评审依据
+- `ci.yml` 3 个 job 的 check 结果作为评审依据
 - `staging` / `production` 两个 environment 已创建，但 `protection_rules=[]`、`can_admins_bypass=true`，发布审批靠 PR 评审而非环境门禁
 
 > **软约束的前提是 GitHub Actions 能正常运行。** 账号存在 Billing & plans 限制时（job 未启动、check 不产生），所有工作流门禁都不生效，此时只能以本地验证为准：`mvn -f backend/pom.xml test`、`npm ci && npm run build`、`docker compose up -d --build`、`bash tests/smoke.sh`。
@@ -92,7 +92,7 @@ git switch -c hotfix/v1.1.1
 若以后升级 Pro 或把仓库设为 public，可启用硬门禁：
 
 1. **Settings → Branches → Branch protection rules**
-   - `main`：Require PR（≥1 approval，dismiss stale reviews）、Require status checks（`后端单元测试`、`前端类型检查与构建`、`镜像构建验证`、`接口自动化测试`、`分支来源守卫`，即工作流的 job `name`）、Require branches up to date、禁止 bypass / force push / deletion
+   - `main`：Require PR（≥1 approval，dismiss stale reviews）、Require status checks（`后端单元测试`、`前端类型检查与构建`、`镜像构建与接口自动化测试`、`分支来源守卫`，即工作流的 job `name`）、Require branches up to date、禁止 bypass / force push / deletion
    - `develop`、`release/**`：Require PR + Require status checks
 2. **Settings → Environments**：`staging` 限 `release/**` 部署分支；`production` 加 Required reviewers ≥1、限 `main` 与 `v*` tag
 3. **Settings → Actions → General**：Workflow permissions 设为 Read/Write（打 tag 需 `contents: write`、推 ghcr 需 `packages: write`）

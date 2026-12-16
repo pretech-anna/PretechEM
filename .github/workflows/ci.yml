@@ -57,12 +57,30 @@ jobs:
         working-directory: frontend
         run: npm run build
 
-  image-build:
-    name: 镜像构建验证
+  api-smoke:
+    name: 镜像构建与接口自动化测试
     runs-on: ubuntu-latest
+    needs: [backend-test, frontend-build]
+    env:
+      SMOKE_USER: Pretech
+      SMOKE_PASS: Pretech@016
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - uses: docker/setup-buildx-action@v3
+      - name: 安装 bcrypt（生成种子账号）
+        run: python3 -m pip install --user bcrypt
+      - name: 生成部署密钥文件
+        run: |
+          cp deploy/.env.example deploy/.env
+          JWT=$(openssl rand -base64 48)
+          DEV=$(openssl rand -base64 48)
+          DB=$(openssl rand -base64 24 | tr -d '/+=')
+          RD=$(openssl rand -base64 24 | tr -d '/+=')
+          sed -i "s#^MYSQL_ROOT_PASSWORD=.*#MYSQL_ROOT_PASSWORD=$DB#; s#^REDIS_PASSWORD=.*#REDIS_PASSWORD=$RD#; s#^JWT_SECRET=.*#JWT_SECRET=$JWT#; s#^DEVICE_TOKEN_SECRET=.*#DEVICE_TOKEN_SECRET=$DEV#" deploy/.env
+          grep -q CHANGE_ME deploy/.env && exit 1 || true
       - name: 构建后端镜像
         uses: docker/build-push-action@v5
         with:
@@ -83,46 +101,6 @@ jobs:
           tags: deploy-frontend:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: 导出镜像供冒烟测试复用
-        run: docker save deploy-backend:latest deploy-frontend:latest | gzip > /tmp/pretechem-images.tar.gz
-      - name: 上传镜像工件
-        uses: actions/upload-artifact@v4
-        with:
-          name: ci-images
-          path: /tmp/pretechem-images.tar.gz
-          compression-level: 0
-          retention-days: 1
-
-  api-smoke:
-    name: 接口自动化测试
-    runs-on: ubuntu-latest
-    needs: [backend-test, frontend-build, image-build]
-    env:
-      SMOKE_USER: Pretech
-      SMOKE_PASS: Pretech@016
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: 安装 bcrypt（生成种子账号）
-        run: python3 -m pip install --user bcrypt
-      - name: 生成部署密钥文件
-        run: |
-          cp deploy/.env.example deploy/.env
-          JWT=$(openssl rand -base64 48)
-          DEV=$(openssl rand -base64 48)
-          DB=$(openssl rand -base64 24 | tr -d '/+=')
-          RD=$(openssl rand -base64 24 | tr -d '/+=')
-          sed -i "s#^MYSQL_ROOT_PASSWORD=.*#MYSQL_ROOT_PASSWORD=$DB#; s#^REDIS_PASSWORD=.*#REDIS_PASSWORD=$RD#; s#^JWT_SECRET=.*#JWT_SECRET=$JWT#; s#^DEVICE_TOKEN_SECRET=.*#DEVICE_TOKEN_SECRET=$DEV#" deploy/.env
-          grep -q CHANGE_ME deploy/.env && exit 1 || true
-      - name: 下载镜像工件
-        uses: actions/download-artifact@v4
-        with:
-          name: ci-images
-          path: /tmp
-      - name: 载入镜像（复用 image-build 产物，避免重复构建）
-        run: docker load -i /tmp/pretechem-images.tar.gz
       - name: 启动容器栈
         working-directory: deploy
         run: docker compose up -d
@@ -174,7 +152,7 @@ jobs:
         if: failure()
         working-directory: deploy
         run: docker compose logs --tail=150
-      - name: 清理容器栈（失败时保留现场供排查）
-        if: success()
+      - name: 清理容器栈
+        if: always()
         working-directory: deploy
         run: docker compose down -v

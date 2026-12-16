@@ -88,8 +88,8 @@ jobs:
         if: failure()
         working-directory: deploy
         run: docker compose logs --tail=150
-      - name: 清理（失败时保留现场供排查）
-        if: success()
+      - name: 清理
+        if: always()
         working-directory: deploy
         run: docker compose down -v
 
