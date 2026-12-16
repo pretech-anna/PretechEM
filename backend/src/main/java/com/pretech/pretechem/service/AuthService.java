@@ -21,11 +21,14 @@ public class AuthService {
     private final TenantMapper tenantMapper;
     private final JwtService jwt;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+    private final OperationAuditService audit;
 
-    public AuthService(UserMapper userMapper, TenantMapper tenantMapper, JwtService jwt) {
+    public AuthService(UserMapper userMapper, TenantMapper tenantMapper, JwtService jwt,
+                       OperationAuditService audit) {
         this.userMapper = userMapper;
         this.tenantMapper = tenantMapper;
         this.jwt = jwt;
+        this.audit = audit;
     }
 
     public String login(String username, String password) {
@@ -52,7 +55,9 @@ public class AuthService {
         if (tenant == null || !"ACTIVE".equals(tenant.getStatus())) {
             throw new BusinessException(ResultCode.FORBIDDEN, "所属客户已停用");
         }
-        return jwt.issueAdmin(user.getTenantId(), user.getId(), user.getUsername(), user.getRoleCode());
+        audit.recordLogin(user.getTenantId(), user.getId(), user.getUsername());
+        return jwt.issueAdmin(user.getTenantId(), user.getId(), user.getUsername(),
+                user.getRoleCode(), user.getFirstLogin());
     }
 
     /** M1 仅提供改密能力；前端按 first_login 强制跳转。 */

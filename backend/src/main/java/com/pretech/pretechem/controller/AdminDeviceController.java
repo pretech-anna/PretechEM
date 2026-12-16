@@ -5,6 +5,7 @@ import com.pretech.pretechem.common.PermissionCodes;
 import com.pretech.pretechem.common.Result;
 import com.pretech.pretechem.dto.DeviceVO;
 import com.pretech.pretechem.service.DeviceService;
+import com.pretech.pretechem.service.OperationAuditService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,9 +15,11 @@ import org.springframework.web.bind.annotation.*;
 public class AdminDeviceController {
 
     private final DeviceService deviceService;
+    private final OperationAuditService audit;
 
-    public AdminDeviceController(DeviceService deviceService) {
+    public AdminDeviceController(DeviceService deviceService, OperationAuditService audit) {
         this.deviceService = deviceService;
+        this.audit = audit;
     }
 
     @GetMapping
@@ -35,6 +38,8 @@ public class AdminDeviceController {
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('" + PermissionCodes.DEVICE_VIEW + "')")
     public Result<DeviceVO> detail(@PathVariable("id") Long id) {
-        return Result.success(deviceService.detail(id));
+        DeviceVO vo = deviceService.detail(id);
+        audit.record("DEVICE_VIEW", String.valueOf(id), null);
+        return Result.success(vo);
     }
 }

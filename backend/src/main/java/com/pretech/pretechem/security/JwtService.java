@@ -32,13 +32,15 @@ public class JwtService {
         this.deviceExpireDays = deviceExpireDays;
     }
 
-    public String issueAdmin(Long tenantId, Long userId, String username, String role) {
+    public String issueAdmin(Long tenantId, Long userId, String username, String role,
+                             Integer firstLogin) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("typ", "ADMIN");
         claims.put("tid", tenantId);
         claims.put("uid", userId);
         claims.put("usr", username);
         claims.put("rol", role);
+        claims.put("flg", firstLogin != null && firstLogin == 1 ? 1 : 0);
         return Jwts.builder()
                 .claims(claims)
                 .subject(username)

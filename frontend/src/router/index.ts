@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
-import { getToken } from '@/utils/auth'
+import { getToken, getUserInfo } from '@/utils/auth'
 
 const routes: RouteRecordRaw[] = [
   { path: '/login', name: 'Login', component: () => import('@/views/login/Login.vue'), meta: { public: true } },
@@ -16,6 +16,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'enrollments', name: 'Enrollments', component: () => import('@/views/enrollment/EnrollmentList.vue') },
     ],
   },
+  { path: '/change-password', name: 'ChangePassword', component: () => import('@/views/login/ChangePassword.vue') },
   { path: '/403', name: 'Forbidden', component: () => import('@/views/error/Forbidden.vue') },
   { path: '/:pathMatch(.*)*', name: 'NotFound', component: () => import('@/views/error/NotFound.vue') },
 ]
@@ -28,6 +29,13 @@ const router = createRouter({
 router.beforeEach((to) => {
   if (!to.meta.public && !getToken()) {
     return { path: '/login', query: { redirect: to.fullPath } }
+  }
+  const user = getUserInfo()
+  if (user?.firstLogin === 1 && to.path !== '/change-password') {
+    return { path: '/change-password' }
+  }
+  if (user?.firstLogin !== 1 && to.path === '/change-password') {
+    return { path: '/dashboard' }
   }
   return true
 })

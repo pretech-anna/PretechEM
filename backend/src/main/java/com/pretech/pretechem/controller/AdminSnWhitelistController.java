@@ -10,6 +10,7 @@ import com.pretech.pretechem.dto.SnImportRequest;
 import com.pretech.pretechem.dto.SnImportResult;
 import com.pretech.pretechem.entity.SnWhitelist;
 import com.pretech.pretechem.mapper.SnWhitelistMapper;
+import com.pretech.pretechem.service.OperationAuditService;
 import com.pretech.pretechem.service.SnWhitelistService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,16 +23,22 @@ public class AdminSnWhitelistController {
 
     private final SnWhitelistService service;
     private final SnWhitelistMapper mapper;
+    private final OperationAuditService audit;
 
-    public AdminSnWhitelistController(SnWhitelistService service, SnWhitelistMapper mapper) {
+    public AdminSnWhitelistController(SnWhitelistService service, SnWhitelistMapper mapper,
+                                      OperationAuditService audit) {
         this.service = service;
         this.mapper = mapper;
+        this.audit = audit;
     }
 
     @PostMapping("/import")
     @PreAuthorize("hasAuthority('" + PermissionCodes.SN_IMPORT + "')")
     public Result<SnImportResult> importSns(@Valid @RequestBody SnImportRequest req) {
-        return Result.success(service.importSns(req, resolveTenantId(req.getTenantId())));
+        SnImportResult result = service.importSns(req, resolveTenantId(req.getTenantId()));
+        audit.record("SN_IMPORT", null, "imported=" + result.getImported()
+                + ",revived=" + result.getRevived() + ",skipped=" + result.getSkipped());
+        return Result.success(result);
     }
 
     @GetMapping
@@ -55,6 +62,7 @@ public class AdminSnWhitelistController {
                               @RequestParam(required = false) Long tenantId) {
         Long tid = resolveTenantId(tenantId);
         service.resetSn(tid, sn);
+        audit.record("SN_RESET", sn, null);
         return Result.success();
     }
 

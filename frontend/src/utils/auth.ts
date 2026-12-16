@@ -6,6 +6,7 @@ export interface CurrentUser {
   tenantId: number
   username: string
   role: string
+  firstLogin: number
   displayName?: string
 }
 

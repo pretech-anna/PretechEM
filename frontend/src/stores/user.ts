@@ -19,6 +19,7 @@ export const useUserStore = defineStore('user', () => {
         tenantId: Number(payload.tid || 0),
         username: payload.usr || username,
         role: payload.rol || 'CUSTOMER',
+        firstLogin: Number(payload.flg || 0),
       }
       user.value = u
       setUserInfo(u)

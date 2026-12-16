@@ -27,14 +27,17 @@ import java.util.List;
 @Component
 public class AuthFilter extends OncePerRequestFilter {
 
-    private static final String DEVICE_PREFIX = "/devices/";
+    private static final String DEVICE_API_SUFFIX = "/devices/";
 
     private final JwtService jwt;
     private final ObjectMapper objectMapper;
+    private final DeviceTokenValidator deviceTokenValidator;
 
-    public AuthFilter(JwtService jwt, ObjectMapper objectMapper) {
+    public AuthFilter(JwtService jwt, ObjectMapper objectMapper,
+                      DeviceTokenValidator deviceTokenValidator) {
         this.jwt = jwt;
         this.objectMapper = objectMapper;
+        this.deviceTokenValidator = deviceTokenValidator;
     }
 
     @Override
@@ -46,7 +49,7 @@ public class AuthFilter extends OncePerRequestFilter {
             if (auth != null && auth.startsWith("Bearer ")) {
                 String token = auth.substring(7).trim();
                 try {
-                    Claims claims = req.getRequestURI().contains(DEVICE_PREFIX)
+                    Claims claims = isDeviceApi(req)
                             ? jwt.parseDevice(token) : jwt.parseAdmin(token);
                     TenantContext.ContextInfo info;
                     if ("DEVICE".equals(claims.get("typ", String.class))) {
@@ -59,6 +62,10 @@ public class AuthFilter extends OncePerRequestFilter {
                                 claims.get("uid", Number.class).longValue(),
                                 claims.get("usr", String.class),
                                 claims.get("rol", String.class));
+                    }
+                    if (info.device && !deviceTokenValidator.isValid(info.tenantId, info.deviceId, token)) {
+                        // 重新注册后旧 token 立即失效（AT-03）
+                        throw new IllegalArgumentException("device token revoked");
                     }
                     info.ip = req.getRemoteAddr();
                     TenantContext.set(info);
@@ -93,5 +100,10 @@ public class AuthFilter extends OncePerRequestFilter {
             TraceContext.clear();
             SecurityContextHolder.clearContext();
         }
+    }
+
+    /** 仅设备端 /devices/ 前缀使用 deviceKey；/admin/devices/... 属管理端。 */
+    private static boolean isDeviceApi(HttpServletRequest req) {
+        return req.getRequestURI().startsWith(req.getContextPath() + DEVICE_API_SUFFIX);
     }
 }

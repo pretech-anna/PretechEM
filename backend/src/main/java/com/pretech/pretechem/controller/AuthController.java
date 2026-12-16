@@ -5,6 +5,7 @@ import com.pretech.pretechem.common.TenantContext;
 import com.pretech.pretechem.dto.ChangePasswordRequest;
 import com.pretech.pretechem.dto.LoginRequest;
 import com.pretech.pretechem.service.AuthService;
+import com.pretech.pretechem.service.OperationAuditService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,9 +14,11 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final OperationAuditService audit;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, OperationAuditService audit) {
         this.authService = authService;
+        this.audit = audit;
     }
 
     @PostMapping("/login")
@@ -29,6 +32,7 @@ public class AuthController {
         if (userId == null) throw new com.pretech.pretechem.common.BusinessException(
                 com.pretech.pretechem.common.ResultCode.TOKEN_INVALID);
         authService.changePassword(userId, req.getOldPassword(), req.getNewPassword());
+        audit.record("CHANGE_PASSWORD", null, null);
         return Result.success();
     }
 }

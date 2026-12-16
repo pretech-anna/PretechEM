@@ -71,7 +71,7 @@ public class EnrollmentBatchService {
         ObjectNode root = JSON.createObjectNode();
         root.put("android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME", COMPONENT_NAME);
         root.put("android.app.extra.PROVISIONING_DEVICE_ADMIN_SIGNATURE_CHECKSUM", "<签名证书 SHA256 base64url>");
-        root.put("android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION", "https://<host>/dl/app-release.apk");
+        root.put("android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION", "https://<外部 APK 下载地址>");
         root.put("android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_CHECKSUM", "<APK SHA256 base64url>");
         root.put("android.app.extra.PROVISIONING_LEAVE_ALL_SYSTEM_APPS_ENABLED", true);
         ObjectNode extras = root.putObject("android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE");
