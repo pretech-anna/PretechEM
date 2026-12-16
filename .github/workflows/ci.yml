@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+# 仓库为 SHA-256 对象格式，checkout 必须以此格式初始化本地仓库
+env:
+  GIT_DEFAULT_HASH: sha256
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
