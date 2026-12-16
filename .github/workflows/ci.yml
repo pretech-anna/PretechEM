@@ -1,0 +1,158 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop, 'release/**', 'hotfix/**']
+  pull_request:
+    branches: [main, develop, 'release/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 仓库为 SHA-256 对象格式，checkout 必须以此格式初始化本地仓库
+env:
+  GIT_DEFAULT_HASH: sha256
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-test:
+    name: 后端单元测试
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: 运行 JUnit 用例
+        run: mvn -B -f backend/pom.xml test
+      - name: 上传测试报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: backend/target/surefire-reports/
+          if-no-files-found: ignore
+
+  frontend-build:
+    name: 前端类型检查与构建
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: 安装依赖
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - name: vue-tsc + vite build
+        working-directory: frontend
+        run: npm run build
+
+  api-smoke:
+    name: 镜像构建与接口自动化测试
+    runs-on: ubuntu-latest
+    needs: [backend-test, frontend-build]
+    env:
+      SMOKE_USER: Pretech
+      SMOKE_PASS: Pretech@016
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: docker/setup-buildx-action@v3
+      - name: 安装 bcrypt（生成种子账号）
+        run: python3 -m pip install --user bcrypt
+      - name: 生成部署密钥文件
+        run: |
+          cp deploy/.env.example deploy/.env
+          JWT=$(openssl rand -base64 48)
+          DEV=$(openssl rand -base64 48)
+          DB=$(openssl rand -base64 24 | tr -d '/+=')
+          RD=$(openssl rand -base64 24 | tr -d '/+=')
+          sed -i "s#^MYSQL_ROOT_PASSWORD=.*#MYSQL_ROOT_PASSWORD=$DB#; s#^REDIS_PASSWORD=.*#REDIS_PASSWORD=$RD#; s#^JWT_SECRET=.*#JWT_SECRET=$JWT#; s#^DEVICE_TOKEN_SECRET=.*#DEVICE_TOKEN_SECRET=$DEV#" deploy/.env
+          grep -q CHANGE_ME deploy/.env && exit 1 || true
+      - name: 构建后端镜像
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: deploy/backend.Dockerfile
+          push: false
+          load: true
+          tags: deploy-backend:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: 构建前端镜像
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: deploy/frontend.Dockerfile
+          push: false
+          load: true
+          tags: deploy-frontend:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: 启动容器栈
+        working-directory: deploy
+        run: docker compose up -d
+      - name: 等待服务就绪
+        run: |
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8090/nginx-health >/dev/null 2>&1; then
+              echo "nginx ready after ${i} tries"; exit 0
+            fi
+            sleep 2
+          done
+          echo "nginx did not become ready"; exit 1
+      - name: 等待 MySQL 就绪
+        working-directory: deploy
+        run: |
+          MYSQL_ROOT_PASSWORD="$(sed -n 's/^MYSQL_ROOT_PASSWORD=//p' ./.env | head -1)"
+          for i in $(seq 1 90); do
+            if docker compose exec -T mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e 'SELECT 1' pretechem >/dev/null 2>&1; then
+              echo "mysql ready after ${i} tries"; exit 0
+            fi
+            sleep 2
+          done
+          echo "mysql did not become ready"; exit 1
+      - name: 等待后端 Flyway 建表
+        working-directory: deploy
+        run: |
+          MYSQL_ROOT_PASSWORD="$(sed -n 's/^MYSQL_ROOT_PASSWORD=//p' ./.env | head -1)"
+          for i in $(seq 1 120); do
+            if docker compose exec -T mysql mysql -N -uroot -p"$MYSQL_ROOT_PASSWORD" \
+                 -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='pretechem' AND table_name='t_tenant'" \
+                 pretechem 2>/dev/null | grep -q '^1$'; then
+              echo "flyway ready after ${i} tries"; exit 0
+            fi
+            sleep 2
+          done
+          echo "flyway did not create tables"; exit 1
+      - name: 写入管理员账号
+        working-directory: deploy
+        run: |
+          MYSQL_ROOT_PASSWORD="$(sed -n 's/^MYSQL_ROOT_PASSWORD=//p' ./.env | head -1)"
+          HASH=$(python3 -c "import bcrypt; print(bcrypt.hashpw(b'Pretech@016', bcrypt.gensalt()).decode())")
+          printf '%s\n' \
+            "INSERT INTO t_tenant (code,name,status) VALUES ('PLATFORM','平台租户','ACTIVE') ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id);" \
+            "INSERT INTO t_user (tenant_id,username,password_hash,role_code,display_name,status,first_login) VALUES (1,'Pretech','$HASH','SUPER_ADMIN','系统管理员','ACTIVE',1) ON DUPLICATE KEY UPDATE password_hash=VALUES(password_hash),status='ACTIVE';" \
+            | docker compose exec -T mysql mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" pretechem
+      - name: 运行自动化冒烟测试
+        run: bash tests/smoke.sh
+      - name: 失败时导出容器日志
+        if: failure()
+        working-directory: deploy
+        run: docker compose logs --tail=150
+      - name: 清理容器栈
+        if: always()
+        working-directory: deploy
+        run: docker compose down -v
