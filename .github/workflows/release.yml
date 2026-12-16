@@ -1,0 +1,153 @@
+name: Release
+
+on:
+  push:
+    branches: ['release/**', main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '发布版本号，例如 v1.1.0（留空则自动生成）'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# 仓库为 SHA-256 对象格式，checkout / git tag 必须以此格式初始化本地仓库
+env:
+  GIT_DEFAULT_HASH: sha256
+
+jobs:
+  staging-verify:
+    name: 上线候选预发验证
+    if: startsWith(github.ref, 'refs/heads/release/')
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 安装 bcrypt
+        run: python3 -m pip install --user bcrypt
+      - name: 生成部署密钥文件
+        run: |
+          cp deploy/.env.example deploy/.env
+          JWT=$(openssl rand -base64 48)
+          DEV=$(openssl rand -base64 48)
+          DB=$(openssl rand -base64 24 | tr -d '/+=')
+          RD=$(openssl rand -base64 24 | tr -d '/+=')
+          sed -i "s#^MYSQL_ROOT_PASSWORD=.*#MYSQL_ROOT_PASSWORD=$DB#; s#^REDIS_PASSWORD=.*#REDIS_PASSWORD=$RD#; s#^JWT_SECRET=.*#JWT_SECRET=$JWT#; s#^DEVICE_TOKEN_SECRET=.*#DEVICE_TOKEN_SECRET=$DEV#" deploy/.env
+      - name: 启动预发容器栈
+        working-directory: deploy
+        run: docker compose up -d --build
+      - name: 等待服务就绪
+        run: |
+          for i in $(seq 1 90); do
+            curl -fsS http://127.0.0.1:8090/nginx-health >/dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: 等待 MySQL 就绪
+        working-directory: deploy
+        run: |
+          MYSQL_ROOT_PASSWORD="$(sed -n 's/^MYSQL_ROOT_PASSWORD=//p' ./.env | head -1)"
+          for i in $(seq 1 90); do
+            if docker compose exec -T mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e 'SELECT 1' pretechem >/dev/null 2>&1; then
+              echo "mysql ready after ${i} tries"; exit 0
+            fi
+            sleep 2
+          done
+          echo "mysql did not become ready"; exit 1
+      - name: 等待后端 Flyway 建表
+        working-directory: deploy
+        run: |
+          MYSQL_ROOT_PASSWORD="$(sed -n 's/^MYSQL_ROOT_PASSWORD=//p' ./.env | head -1)"
+          for i in $(seq 1 120); do
+            if docker compose exec -T mysql mysql -N -uroot -p"$MYSQL_ROOT_PASSWORD" \
+                 -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='pretechem' AND table_name='t_tenant'" \
+                 pretechem 2>/dev/null | grep -q '^1$'; then
+              echo "flyway ready after ${i} tries"; exit 0
+            fi
+            sleep 2
+          done
+          echo "flyway did not create tables"; exit 1
+      - name: 写入管理员账号
+        working-directory: deploy
+        run: |
+          MYSQL_ROOT_PASSWORD="$(sed -n 's/^MYSQL_ROOT_PASSWORD=//p' ./.env | head -1)"
+          HASH=$(python3 -c "import bcrypt; print(bcrypt.hashpw(b'Pretech@016', bcrypt.gensalt()).decode())")
+          printf '%s\n' \
+            "INSERT INTO t_tenant (code,name,status) VALUES ('PLATFORM','平台租户','ACTIVE') ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id);" \
+            "INSERT INTO t_user (tenant_id,username,password_hash,role_code,display_name,status,first_login) VALUES (1,'Pretech','$HASH','SUPER_ADMIN','系统管理员','ACTIVE',1) ON DUPLICATE KEY UPDATE password_hash=VALUES(password_hash),status='ACTIVE';" \
+            | docker compose exec -T mysql mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" pretechem
+      - name: 全量接口冒烟
+        run: bash tests/smoke.sh
+      - name: 失败时导出日志
+        if: failure()
+        working-directory: deploy
+        run: docker compose logs --tail=150
+      - name: 清理
+        if: always()
+        working-directory: deploy
+        run: docker compose down -v
+
+  publish:
+    name: 生产发布
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: 计算版本号与镜像前缀
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          V="${INPUT_VERSION:-v0.1.${{ github.run_number }}}"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - name: 打发布 tag
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag "$VERSION"
+          git push origin "$VERSION"
+      - name: 登录 ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: 发布后端镜像
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: deploy/backend.Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.prefix }}-backend:${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: 发布前端镜像
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: deploy/frontend.Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.prefix }}-frontend:${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: 部署提示
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          echo "发布物已就绪: $VERSION"
+          echo "生产主机执行 git fetch --tags && git checkout $VERSION && cd deploy && docker compose up -d --build"

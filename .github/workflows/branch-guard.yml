@@ -1,0 +1,44 @@
+name: Branch Guard
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches: [main, develop, 'release/**']
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: 分支来源守卫
+    runs-on: ubuntu-latest
+    steps:
+      - name: 校验 PR 来源与目标分支
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+        run: |
+          echo "目标分支: $BASE / 来源分支: $HEAD"
+          case "$BASE" in
+            main)
+              case "$HEAD" in
+                release/*|hotfix/*) echo "OK: main 只接受上线候选或热修" ;;
+                *) echo "::error::main 只接受 release/* 或 hotfix/*，当前为 $HEAD"; exit 1 ;;
+              esac
+              ;;
+            develop)
+              case "$HEAD" in
+                feat/*|fix/*|hotfix/*|release/*) echo "OK: develop 接受功能、修复与回灌" ;;
+                *) echo "::error::develop 只接受 feat/*、fix/*、hotfix/*、release/*，当前为 $HEAD"; exit 1 ;;
+              esac
+              ;;
+            release/*)
+              case "$HEAD" in
+                fix/*|hotfix/*) echo "OK: 上线候选只接受修复" ;;
+                *) echo "::error::release/* 只接受 fix/* 或 hotfix/*，当前为 $HEAD"; exit 1 ;;
+              esac
+              ;;
+            *)
+              echo "::error::未配置的受保护分支 $BASE"; exit 1
+              ;;
+          esac
