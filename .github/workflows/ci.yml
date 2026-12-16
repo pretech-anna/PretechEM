@@ -1,8 +1,8 @@
 name: CI
 
+# 只在 PR 时跑：main/develop 都有 Require PR，PR 上的 CI 已验证同一 commit；
+# 合并后的 push 再跑一遍纯属重复消耗 runner（需要时可用 workflow_dispatch 手动触发）
 on:
-  push:
-    branches: [main, develop, 'release/**', 'hotfix/**']
   pull_request:
     branches: [main, develop, 'release/**']
   workflow_dispatch:

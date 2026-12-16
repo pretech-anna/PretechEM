@@ -1,8 +1,14 @@
 name: Release
 
+# release/** 的预发验证改由「PR 到 main 时 CI 的 api-smoke」承担，避免同一 commit 起两次容器栈。
+# 纯 CI 配置/文档变更不触发发布。
 on:
   push:
-    branches: ['release/**', main]
+    branches: [main]
+    paths-ignore:
+      - '.github/**'
+      - '*.md'
+      - 'docs/**'
   workflow_dispatch:
     inputs:
       version:

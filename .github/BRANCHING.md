@@ -26,9 +26,9 @@ feat/* ──PR──> develop ──切出──> release/vX.Y.Z ──PR──
 
 | 阶段 | 触发 | 执行内容 | 门禁 |
 |---|---|---|---|
-| Build / Test | `feat/*` → `develop` 的 PR、`develop` push | 后端 JUnit、前端 `vue-tsc + vite build`、两个镜像构建、接口冒烟 23 条断言 | CI 全绿 + 分支来源守卫 |
-| Staging | `release/**` push | 起完整容器栈、`tests/smoke.sh` 全量回归 | `staging` environment + CI 全绿 |
-| Approve | `release/*` → `main` 的 PR | 人工评审 | ≥1 名 reviewer（分支保护强制）；`production` environment 审批 |
+| Build / Test | PR 到 `develop`/`release/**`/`main`（CI 只在 PR 跑，合并后的 push 不重复跑） | 后端 JUnit、前端 `vue-tsc + vite build`、两个镜像构建、接口冒烟 23 条断言 | CI 全绿 + 分支来源守卫 |
+| Staging | `release/*` → `main` 的 PR 中 `api-smoke` job（需要时可在 release 分支 `workflow_dispatch` 手动补跑） | 起完整容器栈、`tests/smoke.sh` 全量回归 | `staging` environment + CI 全绿 |
+| Approve | `release/*` → `main` 的 PR | 人工评审 | 单人维护：`required_approving_review_count=0`（PR + 4 个 CI checks 仍强制）；`production` environment 审批 |
 | Production | 合并到 `main`（或 `workflow_dispatch` 在 main 手动触发） | 打 `vX.Y.Z` tag、构建推送 `ghcr.io` 镜像、输出部署指令 | `production` environment 审批通过后执行；失败按上一 tag 回滚 |
 
 ## 3. 标准流程
@@ -74,17 +74,17 @@ git switch -c hotfix/v1.1.1
 
 | 工作流 | 触发 | 作用 |
 |---|---|---|
-| `.github/workflows/ci.yml` | push 到 `develop`/`release/**`/`hotfix/**`/`main`；PR 到 `develop`/`release/**`/`main` | 3 个 job 的质量门禁（镜像构建与接口冒烟合并在 api-smoke 内） |
+| `.github/workflows/ci.yml` | PR 到 `develop`/`release/**`/`main`；`workflow_dispatch` | 3 个 job 的质量门禁（镜像构建与接口冒烟合并在 api-smoke 内）；**不监听 push**，避免同一 commit 重复跑 |
 | `.github/workflows/branch-guard.yml` | PR 到受保护分支 | 校验来源分支合规：`main` 只收 `release/*`/`hotfix/*`；`develop` 只收 `feat/*`/`fix/*`/`hotfix/*`/`release/*` |
-| `.github/workflows/release.yml` | push 到 `release/**` 或 `main`；`workflow_dispatch` | `release/**` 跑预发验证；`main` 经 `production` environment 审批后打 tag 并推送镜像 |
+| `.github/workflows/release.yml` | push 到 `main`（忽略 `.github/**`、`*.md`、`docs/**`）；`workflow_dispatch` | `main` 经 `production` environment 审批后打 tag 并推送镜像；预发验证可由 release 分支手动 dispatch 触发 |
 
 ## 5. 当前门禁形态：public + 硬门禁（已启用）
 
 仓库已设为 **public**，GitHub 侧已配置硬门禁：
 
-- **`main` 分支保护**：Require PR（≥1 approval、dismiss stale reviews、要求会话解决）、Require status checks（`后端单元测试`、`前端类型检查与构建`、`镜像构建与接口自动化测试`、`分支来源守卫`，即工作流的 job `name`）、Require branches up to date、`enforce_admins=true`、禁止 force push / deletion
+- **`main` 分支保护**：Require PR（单人维护，`required_approving_review_count=0`、dismiss stale reviews、要求会话解决）、Require status checks（`后端单元测试`、`前端类型检查与构建`、`镜像构建与接口自动化测试`、`分支来源守卫`，即工作流的 job `name`）、Require branches up to date、`enforce_admins=true`、禁止 force push / deletion
 - **`develop` 分支保护**：Require PR、同样的 4 个 required status checks、strict、禁止 force push / deletion
-- **`staging` environment**：部署分支策略仅允许 `release/*`
+- **`staging` environment**：部署分支策略仅允许 `release/*`（当前无自动 job 使用，保留给手动预发验证）
 - **`production` environment**：Required reviewers（1 名，账号 `bengbengbe`）+ 仅受保护分支可部署（`protected_branches=true`）+ `can_admins_bypass=false`（管理员也不能绕过审批）
 - 默认分支仍为 `main`；`release/**` 无独立分支保护规则，靠 `branch-guard.yml` 校验来源分支
 
