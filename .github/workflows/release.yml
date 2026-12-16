@@ -60,6 +60,19 @@ jobs:
             sleep 2
           done
           echo "mysql did not become ready"; exit 1
+      - name: 等待后端 Flyway 建表
+        working-directory: deploy
+        run: |
+          MYSQL_ROOT_PASSWORD="$(sed -n 's/^MYSQL_ROOT_PASSWORD=//p' ./.env | head -1)"
+          for i in $(seq 1 120); do
+            if docker compose exec -T mysql mysql -N -uroot -p"$MYSQL_ROOT_PASSWORD" \
+                 -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='pretechem' AND table_name='t_tenant'" \
+                 pretechem 2>/dev/null | grep -q '^1$'; then
+              echo "flyway ready after ${i} tries"; exit 0
+            fi
+            sleep 2
+          done
+          echo "flyway did not create tables"; exit 1
       - name: 写入管理员账号
         working-directory: deploy
         run: |
@@ -75,8 +88,8 @@ jobs:
         if: failure()
         working-directory: deploy
         run: docker compose logs --tail=150
-      - name: 清理
-        if: always()
+      - name: 清理（失败时保留现场供排查）
+        if: success()
         working-directory: deploy
         run: docker compose down -v
 

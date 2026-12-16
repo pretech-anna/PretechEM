@@ -69,6 +69,8 @@ jobs:
           context: .
           file: deploy/backend.Dockerfile
           push: false
+          load: true
+          tags: deploy-backend:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: 构建前端镜像
@@ -77,8 +79,19 @@ jobs:
           context: .
           file: deploy/frontend.Dockerfile
           push: false
+          load: true
+          tags: deploy-frontend:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: 导出镜像供冒烟测试复用
+        run: docker save deploy-backend:latest deploy-frontend:latest | gzip > /tmp/pretechem-images.tar.gz
+      - name: 上传镜像工件
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-images
+          path: /tmp/pretechem-images.tar.gz
+          compression-level: 0
+          retention-days: 1
 
   api-smoke:
     name: 接口自动化测试
@@ -103,9 +116,16 @@ jobs:
           RD=$(openssl rand -base64 24 | tr -d '/+=')
           sed -i "s#^MYSQL_ROOT_PASSWORD=.*#MYSQL_ROOT_PASSWORD=$DB#; s#^REDIS_PASSWORD=.*#REDIS_PASSWORD=$RD#; s#^JWT_SECRET=.*#JWT_SECRET=$JWT#; s#^DEVICE_TOKEN_SECRET=.*#DEVICE_TOKEN_SECRET=$DEV#" deploy/.env
           grep -q CHANGE_ME deploy/.env && exit 1 || true
+      - name: 下载镜像工件
+        uses: actions/download-artifact@v4
+        with:
+          name: ci-images
+          path: /tmp
+      - name: 载入镜像（复用 image-build 产物，避免重复构建）
+        run: docker load -i /tmp/pretechem-images.tar.gz
       - name: 启动容器栈
         working-directory: deploy
-        run: docker compose up -d --build
+        run: docker compose up -d
       - name: 等待服务就绪
         run: |
           for i in $(seq 1 90); do
@@ -126,6 +146,19 @@ jobs:
             sleep 2
           done
           echo "mysql did not become ready"; exit 1
+      - name: 等待后端 Flyway 建表
+        working-directory: deploy
+        run: |
+          MYSQL_ROOT_PASSWORD="$(sed -n 's/^MYSQL_ROOT_PASSWORD=//p' ./.env | head -1)"
+          for i in $(seq 1 120); do
+            if docker compose exec -T mysql mysql -N -uroot -p"$MYSQL_ROOT_PASSWORD" \
+                 -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='pretechem' AND table_name='t_tenant'" \
+                 pretechem 2>/dev/null | grep -q '^1$'; then
+              echo "flyway ready after ${i} tries"; exit 0
+            fi
+            sleep 2
+          done
+          echo "flyway did not create tables"; exit 1
       - name: 写入管理员账号
         working-directory: deploy
         run: |
@@ -141,7 +174,7 @@ jobs:
         if: failure()
         working-directory: deploy
         run: docker compose logs --tail=150
-      - name: 清理容器栈
-        if: always()
+      - name: 清理容器栈（失败时保留现场供排查）
+        if: success()
         working-directory: deploy
         run: docker compose down -v
