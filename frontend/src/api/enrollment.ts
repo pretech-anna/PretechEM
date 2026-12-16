@@ -5,6 +5,7 @@ export interface BatchTokenVO {
   batchCode: string
   expiresAt: string
   maxActivations: number
+  provisioningJson: string
 }
 
 export function createBatch(payload: {

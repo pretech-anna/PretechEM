@@ -20,6 +20,7 @@ const messages = {
       confirm: 'Confirm',
       save: 'Save',
       close: 'Close',
+      generateQr: 'Generate QR',
       total: 'Total',
       theme: 'Theme',
       themeAuto: 'Auto',
@@ -65,6 +66,9 @@ const messages = {
       token: 'Token (shown once)',
       maxActivations: 'Max Activations',
       expiresAt: 'Expires At',
+      provisioning: 'Provisioning JSON (auto-filled, editable)',
+      qrHint: 'Replace the <...> placeholders before generating the QR code',
+      generateQr: 'Generate QR',
     },
   },
 }

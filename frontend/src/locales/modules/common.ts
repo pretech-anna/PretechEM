@@ -10,6 +10,7 @@ export default {
   confirm: '确定',
   save: '保存',
   close: '关闭',
+  generateQr: '生成二维码',
   total: '共',
   theme: '主题',
   themeAuto: '跟随系统',

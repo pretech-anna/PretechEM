@@ -15,4 +15,6 @@ public class BatchTokenVO {
     private String batchCode;
     private LocalDateTime expiresAt;
     private int maxActivations;
+    /** 自动生成的 QR provisioning JSON，未填字段保留占位符供前端编辑。 */
+    private String provisioningJson;
 }
