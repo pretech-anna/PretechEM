@@ -85,7 +85,7 @@ git switch -c hotfix/v1.1.1
 - **`main` 分支保护**：Require PR（≥1 approval、dismiss stale reviews、要求会话解决）、Require status checks（`后端单元测试`、`前端类型检查与构建`、`镜像构建与接口自动化测试`、`分支来源守卫`，即工作流的 job `name`）、Require branches up to date、`enforce_admins=true`、禁止 force push / deletion
 - **`develop` 分支保护**：Require PR、同样的 4 个 required status checks、strict、禁止 force push / deletion
 - **`staging` environment**：部署分支策略仅允许 `release/*`
-- **`production` environment**：Required reviewers（1 名，账号 `bengbengbe`）+ 仅受保护分支可部署（`protected_branches=true`）
+- **`production` environment**：Required reviewers（1 名，账号 `bengbengbe`）+ 仅受保护分支可部署（`protected_branches=true`）+ `can_admins_bypass=false`（管理员也不能绕过审批）
 - 默认分支仍为 `main`；`release/**` 无独立分支保护规则，靠 `branch-guard.yml` 校验来源分支
 
 `branch-guard.yml` 现在是 required status check 之一，违规来源分支会**直接阻断合并**，不再只是评审依据。
