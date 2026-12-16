@@ -115,6 +115,16 @@ jobs:
             sleep 2
           done
           echo "nginx did not become ready"; exit 1
+      - name: 等待 MySQL 就绪
+        working-directory: deploy
+        run: |
+          for i in $(seq 1 90); do
+            if docker compose exec -T mysql sh -c 'mysqladmin ping -uroot -p"$MYSQL_ROOT_PASSWORD" --silent' >/dev/null 2>&1; then
+              echo "mysql ready after ${i} tries"; exit 0
+            fi
+            sleep 2
+          done
+          echo "mysql did not become ready"; exit 1
       - name: 写入管理员账号
         working-directory: deploy
         run: |
